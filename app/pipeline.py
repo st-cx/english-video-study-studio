@@ -11,7 +11,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
-from .bbc import episode_fingerprint, fetch_episode
 from .providers import ProviderError, ask_deepseek
 from .storage import output_root, save_episode
 from .subtitles import make_captions
@@ -32,8 +31,13 @@ def _ffprobe_duration(path: Path) -> float:
 
 
 def _local_whisper_path() -> str:
+    for name in ('small', 'tiny'):
+        model = Path(__file__).resolve().parents[1] / 'runtime' / 'models' / name
+        if all((model / item).is_file() for item in ('model.bin','config.json','tokenizer.json','vocabulary.txt')):
+            return str(model)
     root = Path.home() / ".cache" / "huggingface" / "hub" / "models--Systran--faster-whisper-medium" / "snapshots"
-    snapshots = sorted(root.glob("*")) if root.exists() else []
+    snapshots = sorted(p for p in root.glob("*") if
+                       all((p / name).is_file() for name in ("model.bin", "config.json", "tokenizer.json")))
     return str(snapshots[-1]) if snapshots else "medium.en"
 
 
@@ -378,6 +382,7 @@ def _quality(package: dict, transcript: str) -> dict:
 
 
 def create_bbc_episode(url: str, job_folder: Path, progress: Progress, allow_review_bypass: bool = False) -> dict:
+    from .bbc import fetch_episode
     episode = fetch_episode(url, job_folder)
     return _create_episode(episode, job_folder, progress, allow_review_bypass)
 
@@ -391,6 +396,7 @@ def create_imported_episode(title: str, audio_path: Path, transcript: str, job_f
 
 
 def _create_episode(episode: dict, job_folder: Path, progress: Progress, allow_review_bypass: bool, prepare_only: bool = False) -> dict:
+    from .bbc import episode_fingerprint
     folder = output_root() / episode["id"]
     if (folder / "episode.json").is_file():
         existing = json.loads((folder / "episode.json").read_text(encoding="utf-8"))

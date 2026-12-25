@@ -6,12 +6,24 @@ import {lessonReviewItems,adjacentSentence,reviewClock} from './reviewNavigation
 import {usePlaybackFollow} from './usePlaybackFollow';
 import {ResponsiveScene} from './LessonScene';
 import './study.css';
+import {ListeningRoom} from './ListeningRoom';
 
 type SavedTerm={text:string;meaning:string;start_ms:number};
 function stored<T,>(key:string,fallback:T):T{try{return JSON.parse(localStorage.getItem(key)||'null')??fallback;}catch{return fallback;}}
 function put(key:string,value:unknown){try{localStorage.setItem(key,JSON.stringify(value));}catch{}}
 function Explanation({card,hide}:{card:StudyCard|null;hide:boolean}){return card?<article className="live-explanation"><small>{card.type==='grammar'?'句型拆解':'词汇与表达'}</small><h2>{cardHeading(card,hide)}</h2>{!hide&&<p>{card.meaning}</p>}{!hide&&card.points?.map((p,i)=><div className="live-structure" key={i}><b>{p.label}</b><span>{p.text}</span></div>)}{!hide&&card.structure&&!card.points?.length&&<p className="live-structure">{card.structure}</p>}{card.example&&<blockquote>{card.example}</blockquote>}{!hide&&card.translation&&<p className="live-example-zh">{card.translation}</p>}</article>:<article className="live-explanation live-empty"><small>听原声，注意上下文</small><h2>Listen & notice.</h2><p>{hide?'听完后可以再显示中文核对。':'重点表达和句型将在相关原声出现时展示。'}</p></article>;}
 export function StudySession({episode,assetBase='./',onBack}:{episode:EpisodePackage;assetBase?:string;onBack?:()=>void}){
+  const quick='mode' in episode && episode.mode==='listening';
+  const [practice,setPractice]=useState<number|undefined>(()=>new URLSearchParams(location.search).get('practice')==='1'?0:undefined);
+  const [returnMs,setReturnMs]=useState<number>();
+  if(quick || practice!==undefined){
+    const leave=quick ? (onBack || (location.protocol==='file:' ? undefined : ()=>location.assign('/')))
+      : (ms:number)=>{setReturnMs(ms);setPractice(undefined);};
+    return <ListeningRoom episode={episode} assetBase={assetBase} startMs={practice} onExit={leave}/>;
+  }
+  return <ReadingSession episode={episode} assetBase={assetBase} onBack={onBack} onPractice={setPractice} returnMs={returnMs}/>;
+}
+function ReadingSession({episode,assetBase,onBack,onPractice,returnMs}:{episode:EpisodePackage;assetBase:string;onBack?:()=>void;onPractice:(ms:number)=>void;returnMs?:number}){
   const player=useRef<HTMLMediaElement|null>(null),stage=useRef<HTMLDivElement>(null),loopId=useRef<string|null>(null),loopJump=useRef<number|null>(null),restored=useRef(false),lastWrite=useRef(0),lastFrame=useRef(-1),pauseTarget=useRef<Sentence|null>(null);
   const transcriptList=useRef<HTMLDivElement>(null),explanationList=useRef<HTMLDivElement>(null),navigationList=useRef<HTMLDivElement>(null);
   const bindPlayer=useCallback((node:HTMLMediaElement|null)=>{player.current=node;},[]);
@@ -37,7 +49,7 @@ export function StudySession({episode,assetBase='./',onBack}:{episode:EpisodePac
   useEffect(()=>{put(key+':preferences',{hide,rate});},[key,hide,rate]);
   useEffect(()=>{put(key+':layout',layout);},[key,layout]);
   useEffect(()=>{if(follow)setChapterId(activeChapter.id);},[activeChapter.id,follow]);
-  function restore(){const p=player.current;if(!p||restored.current||!Number.isFinite(p.duration))return;restored.current=true;const t=new URLSearchParams(location.search).get('t');const saved=t===null?stored<number>(key+':progress',stored<number>(legacy+':progress',0)):Number(t);if(saved>0&&saved<p.duration){p.currentTime=saved;setTimeMs(saved*1000);}p.playbackRate=rate;}
+  function restore(){const p=player.current;if(!p||restored.current||!Number.isFinite(p.duration))return;restored.current=true;const t=new URLSearchParams(location.search).get('t');const saved=returnMs!==undefined?returnMs/1000:t===null?stored<number>(key+':progress',stored<number>(legacy+':progress',0)):Number(t);if(saved>0&&saved<p.duration){p.currentTime=saved;setTimeMs(saved*1000);}p.playbackRate=rate;}
   const sync=useCallback((save=false)=>{
     const p=player.current;if(!p)return;let now=p.currentTime*1000;
     const anchor=loopId.current?index.sentenceById.get(loopId.current):null;
@@ -71,7 +83,7 @@ export function StudySession({episode,assetBase='./',onBack}:{episode:EpisodePac
     <div className="chapter-directory-heading"><h2>{episode.study_sections?'整课主题目录':'学习单元'}</h2><span>{chapters.length} 段 · 点击时间段回听</span></div>
     <div ref={navigationList} className="chapter-tabs" role="navigation" aria-label="章节导航">{chapters.map((c,i)=><button key={c.id} data-follow-id={c.id} aria-current={chapterId===c.id?'true':undefined} title={c.summary||c.title} onClick={()=>{setChapterId(c.id);seek(c.start_ms,false);}}><span className="chapter-topic-number">{String(i+1).padStart(2,'0')}</span><span className="chapter-topic-title">{c.title}</span><small><time>{formatClock(c.start_ms/1000)}–{formatClock(c.end_ms/1000)}</time> · {c.status==='ready'?'可学习':c.status==='review'?(teachingComplete?'可学习 · 待核对':'待检查'):'待处理'}</small>{c.summary&&<p className="chapter-topic-summary">{c.summary}</p>}</button>)}</div>
     {chapter.summary&&<section className="chapter-overview" aria-label="当前主题摘要"><div><time>{formatClock(chapter.start_ms/1000)}–{formatClock(chapter.end_ms/1000)}</time><h2>{chapter.title}</h2></div><p>{chapter.summary}</p></section>}
-    <div className="study-columns"><main className="study-main-column"><div className="view-switch"><button aria-pressed={layout==='video'} onClick={()=>setLayout('video')}>原画面与讲解</button><button aria-pressed={layout==='cards'} onClick={()=>setLayout('cards')}>词卡布局</button><label><input type="checkbox" checked={follow} onChange={e=>setFollow(e.target.checked)}/> 跟随播放章节</label></div>
+    <div className="study-columns"><main className="study-main-column"><div className="view-switch"><button aria-pressed={layout==='video'} onClick={()=>setLayout('video')}>原画面与讲解</button><button aria-pressed={layout==='cards'} onClick={()=>setLayout('cards')}>词卡布局</button><button disabled={!episode.sentences.length} onClick={()=>{player.current?.pause();onPractice(timeMs);}}>盲听与听写</button><label><input type="checkbox" checked={follow} onChange={e=>setFollow(e.target.checked)}/> 跟随播放章节</label></div>
       <div ref={stage} className="learning-stage">
         <div className={`learning-view ${layout==='cards'?'media-concealed':''}`}><div className="source-column">{files.video?<video aria-label="原视频播放器" ref={bindPlayer} src={assetBase+files.video} poster={cover||undefined} controls preload="metadata" {...events}/>:<div className="audio-cover">{cover?<img src={cover} alt="素材封面"/>:<><small>{origin}</small><h2>{episode.episode.title}</h2><p>原声精听 · 看见每个词</p></>}</div>}<div className="live-context"><small>{selectedTerm?.word_ids.length&&selectedTerm.word_ids.length>1?'当前词组':'当前词义'}</small><b>{selectedTerm?.text||'Listen & notice'}</b>{!hide&&<span>{selectedTerm?.gloss_zh}</span>}</div></div><Explanation card={state.card} hide={hide}/></div>
         {layout==='cards'&&<div className="card-layout"><ResponsiveScene episode={episode} timeMs={timeMs} animate={false} coverSrc={cover} hideChinese={hide} onWordSelect={inspect}/></div>}

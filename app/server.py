@@ -12,17 +12,20 @@ import subprocess
 import tempfile
 import threading
 import uuid
+from functools import lru_cache
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from .pipeline import ReviewRequired
+from . import smartsub
 from .providers import ask_deepseek
 from .security import delete_api_key, has_api_key, save_api_key
 from .storage import connect, data_root, get_settings, output_root, production_lock, save_settings
 
 ROOT = Path(__file__).resolve().parents[1]
+LISTEN_ONLY = os.environ.get('STUDIO_LISTEN_ONLY') == '1'
 WORK_ROOT = data_root() / 'work'
 UPLOAD_ROOT = data_root() / 'uploads'
 WORK_ROOT.mkdir(parents=True, exist_ok=True)
@@ -148,6 +151,20 @@ def _package_provider(episode_id):
     return _read_package(episode_id), _package_file(episode_id).parent
 
 
+@lru_cache(maxsize=256)
+def _cached_summary(path, version):
+    """Read a large lesson once per file revision. Never retain word arrays or credentials."""
+    package = json.loads(path.read_text(encoding='utf-8'))
+    return _private_value({k: package[k] for k in
+                           ('episode', 'source', 'media', 'artifacts', 'mode', 'chapters', 'quality', 'render')
+                           if k in package})
+
+
+def _summary(path):
+    meta = path.stat()
+    return _cached_summary(path, (meta.st_size, meta.st_mtime_ns, meta.st_ino))
+
+
 def _job_row(row):
     data = dict(row)
     result = {key: data.get(key) for key in ('id', 'episode_id', 'title', 'status', 'stage', 'progress', 'message', 'error', 'created_at', 'updated_at')}
@@ -155,11 +172,12 @@ def _job_row(row):
     episode_id = data.get('episode_id')
     if episode_id:
         try:
-            package = _read_package(episode_id)
+            package = _summary(_package_file(episode_id))
+            result['mode'] = package.get('mode', 'studio')
             folder = _package_file(episode_id).parent
             prefix = f'/files/{quote(episode_id)}/'
             result['package_path'] = prefix + 'episode.json'
-            result['chapters'] = _private_value(package.get('chapters', []))
+            result['chapters'] = package.get('chapters', [])
             if _study_ready(package, folder):
                 result['study_url'] = prefix + 'study.html'
             inputs = json.loads(data.get('input_json') or '{}')
@@ -185,11 +203,11 @@ def all_episodes():
     result = []
     for path in output_root().glob('*/episode.json'):
         try:
-            package = json.loads(path.read_text(encoding='utf-8'))
+            package = _summary(path)
             if _study_ready(package, path.parent):
-                result.append(_private_value({**package['episode'], 'quality': package.get('quality', {}),
+                result.append({**package['episode'], 'quality': package.get('quality', {}), 'mode': package.get('mode', 'studio'),
                                               'source': package.get('source', {}), 'media': package.get('media', {}),
-                                              'artifacts': package.get('artifacts', {}), 'chapters': package.get('chapters', [])}))
+                                              'artifacts': package.get('artifacts', {}), 'chapters': package.get('chapters', [])})
         except (OSError, ValueError, KeyError):
             continue
     return sorted(result, key=lambda item: item.get('created_at', ''), reverse=True)
@@ -264,6 +282,8 @@ def _inspect_uploaded_media(meta, folder):
 def _normalize_spec(raw):
     if not isinstance(raw, dict):
         raise APIError(400, '任务参数必须是对象。')
+    if LISTEN_ONLY and (raw.get('url') or raw.get('render_mode') != 'listening'):
+        raise APIError(400, '轻量入口仅支持本地逐句精听，请用完整版处理链接或制作精读课。')
     if any(key.endswith('_path') or key in {'api_key', 'package_path', 'export_file'} for key in raw):
         raise APIError(400, '不能从网页指定本机文件路径，请先上传素材。')
     spec = {}
@@ -296,8 +316,18 @@ def _normalize_spec(raw):
     if 'end_ms' in spec and spec['end_ms'] <= spec.get('start_ms', 0):
         raise APIError(400, '结束时间必须晚于开始时间。')
     spec['render_mode'] = raw.get('render_mode', 'auto')
-    if spec['render_mode'] not in {'auto', 'page', 'video'}:
-        raise APIError(400, '请选择自动、学习页或视频模式。')
+    if not isinstance(spec['render_mode'], str) or spec['render_mode'] not in {'auto', 'page', 'video', 'listening'}:
+        raise APIError(400, '请选择支持的生成模式。')
+    if 'smartsub' in raw:
+        if spec.get('subtitle_path') or spec.get('transcript'):
+            raise APIError(400, '请在妙幕转写和手动参考稿中选择一项。')
+        try:
+            spec['smartsub'] = smartsub.validate_options(raw['smartsub'])
+        except smartsub.StudioInputError as exc:
+            raise APIError(400, str(exc)) from exc
+    if spec['render_mode'] == 'listening' and not spec.get('smartsub') and not spec.get('url'):
+        if Path(spec.get('subtitle_path', '')).suffix.lower() not in {'.srt', '.vtt', '.ass', '.ssa'}:
+            raise APIError(400, '逐句精听需要英文时间字幕或妙幕转写。')
     return spec
 
 
@@ -385,12 +415,15 @@ def _run_job(job_id):
                 package = json.loads(path.read_text(encoding='utf-8'))
             else:
                 from .pipeline import create_media_episode
-                package = create_media_episode(inputs['spec'], WORK_ROOT / job_id, _progress(job_id))
+                base_job = _identifier(inputs.get('base_job', job_id))
+                package = create_media_episode(inputs['spec'], WORK_ROOT / base_job, _progress(job_id))
             episode_id = package['episode']['id']
             _set_job(job_id, episode_id=episode_id, title=package['episode']['title'], package_path=str(_package_file(episode_id)),
                      status='complete', stage='complete', progress=100, message='视频导出完成' if operation == 'export' else '学习页已生成', error='')
     except JobPaused:
         _set_job(job_id, status='paused', message='已暂停；继续时将复用已完成的步骤。')
+    except smartsub.StudioInputError as exc:
+        _set_job(job_id, status='failed', stage='failed', message='请检查字幕或妙幕设置。', error=str(exc))
     except ReviewRequired as exc:
         episode_id = exc.package['episode']['id']
         _set_job(job_id, episode_id=episode_id, title=exc.package['episode']['title'], status='review', stage='review',
@@ -401,6 +434,8 @@ def _run_job(job_id):
 
 
 def _validate_export(package, start_ms=0, end_ms=None):
+    if package.get('mode') == 'listening':
+        raise APIError(409, '逐句精听包仅提供原声和字幕。如需教学视频，请使用精读制课。')
     duration = round(float(package['episode']['duration_s']) * 1000)
     end_ms = duration if end_ms is None else end_ms
     if isinstance(start_ms, bool) or isinstance(end_ms, bool) or not isinstance(start_ms, int) or not isinstance(end_ms, int) or not 0 <= start_ms < end_ms <= duration:
@@ -429,7 +464,7 @@ def recover_saved_jobs():
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = 'EnglishVideoStudio/0.6.3'
+    server_version = 'EnglishVideoStudio/0.7.0'
 
     def log_message(self, fmt, *args):
         LOG.info('%s %s', self.command, urlparse(self.path).path)
@@ -478,6 +513,9 @@ class Handler(BaseHTTPRequestHandler):
         return result
 
     def _dispatch_error(self, exc):
+        if isinstance(exc, (ConnectionResetError, ConnectionAbortedError, BrokenPipeError)):
+            self.close_connection = True
+            return
         if isinstance(exc, APIError):
             return self._json(exc.status, {'error': str(exc), **exc.details})
         if isinstance(exc, (TimeoutError, ConnectionError)):
@@ -489,9 +527,14 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self._guard()
             route = urlparse(self.path)
+            if LISTEN_ONLY and route.path.startswith(('/api/workflows', '/api/publishing', '/api/review-feedback')):
+                raise APIError(403, '轻量入口不提供此功能。')
             if route.path == '/api/status':
                 settings = get_settings()
-                return self._json(200, {'name': '英语视频学习工作室', 'kind': 'universal', 'version': '0.6.3',
+                return self._json(200, {'name': '英语视频学习工作室', 'kind': 'universal', 'version': '0.7.0',
+                                        'smartsub': {'available': smartsub.launcher() is not None, 'engines': smartsub.ENGINES, 'default_model': smartsub.DEFAULT_MODEL},
+                                        'listen_only': LISTEN_ONLY,
+                                        'bundled': (ROOT / 'runtime/python/python.exe').is_file(),
                                         'api_key_configured': has_api_key(), 'model': settings['model'], 'base_url': settings['base_url'],
                                         'daily_check_enabled': False, 'chunk_size': CHUNK_SIZE, 'max_media_size': MAX_MEDIA_SIZE})
             if route.path == '/api/jobs':
@@ -518,6 +561,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, _upload_public(meta, folder))
             if route.path.startswith('/files/'):
                 return self._serve_output(route.path)
+            if route.path.startswith('/demo/'):
+                name = route.path.removeprefix('/demo/')
+                if name not in {'study.html', 'audio.mp3', 'source.mp4', 'lesson.mp4', 'cover.jpg',
+                                'study-notes.md', 'episode.json', 'subtitles.en.srt'}:
+                    raise APIError(404, '演示文件不存在。')
+                path = ROOT / 'demo' / 'lesson' / name
+                if not path.is_file():
+                    raise APIError(404, '演示文件不存在。')
+                return self._serve_path(path)
             if route.path.startswith('/api/'):
                 raise APIError(404, '找不到这个接口。')
             return self._serve_app(route.path)
@@ -528,10 +580,18 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self._guard(True)
             path, body = urlparse(self.path).path, self._body()
+            if LISTEN_ONLY and (path.startswith(('/api/workflows', '/api/publishing', '/api/review-feedback',
+                                                '/api/settings', '/api/sources')) or path.endswith(('/continue','/export','/teach'))):
+                raise APIError(403, '轻量入口不提供此功能。')
             if path.startswith(('/api/workflows', '/api/publishing', '/api/review-feedback')):
                 return self._creator_post(path, body)
             if path == '/api/settings':
                 return self._save_settings(body)
+            if path == '/api/smartsub/check':
+                try:
+                    return self._json(200, smartsub.check_installation())
+                except smartsub.StudioInputError as exc:
+                    raise APIError(422, str(exc)) from exc
             if path == '/api/sources/inspect':
                 from .sources import inspect_source
                 try:
@@ -557,7 +617,7 @@ class Handler(BaseHTTPRequestHandler):
             match = re.fullmatch(r'/api/uploads/([a-f0-9]{32})/complete', path)
             if match:
                 return self._complete_upload(match.group(1), body)
-            match = re.fullmatch(r'/api/jobs/([a-f0-9]{32})/(pause|resume|retry|continue|export)', path)
+            match = re.fullmatch(r'/api/jobs/([a-f0-9]{32})/(pause|resume|retry|continue|export|teach)', path)
             if match:
                 return self._job_action(*match.groups(), body)
             raise APIError(404, '找不到这个接口。')
@@ -790,6 +850,20 @@ class Handler(BaseHTTPRequestHandler):
         row = _get_job(job_id)
         if not row:
             raise APIError(404, '任务不存在。')
+        if action == 'teach':
+            if LISTEN_ONLY or row['status'] != 'complete' or not row.get('episode_id'):
+                raise APIError(409, '请从完整版打开已完成的逐句精听任务。')
+            original = json.loads(row['input_json'])
+            spec = original.get('spec', {})
+            if (spec.get('render_mode') != 'listening' or original.get('operation') != 'create'
+                    or _read_package(row['episode_id']).get('mode') != 'listening'):
+                raise APIError(409, '此任务不是逐句精听任务。')
+            if body.get('confirm_teaching') is not True or not has_api_key():
+                raise APIError(409, '请在连接设置中配置教学模型，并确认发送教学文本。')
+            # Only the persisted, validated source can select an existing private
+            # workspace. HTTP parameters cannot provide paths or cache locations.
+            target = _enqueue({**spec, 'render_mode': 'page'}, extra={'base_job': job_id})
+            return self._json(202, {'accepted': True, 'job_ids': [target]})
         if action == 'pause':
             db = connect()
             try:
@@ -862,12 +936,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def _serve_output(self, raw_path):
         parts = [unquote(part) for part in raw_path.split('/') if part][1:]
-        if len(parts) < 2 or any(part.startswith('.') for part in parts):
+        if len(parts) < 2 or any(part.startswith('.') or any(c in part for c in ('/', '\\', ':', '\0')) for part in parts):
             raise APIError(403, '访问路径无效。')
         base = output_root().resolve()
         candidate = base.joinpath(*parts).resolve()
         try:
-            candidate.relative_to(base)
+            relative = candidate.relative_to(base)
+            if relative.parts[0] != parts[0] or any(part.startswith('.') for part in relative.parts):
+                raise APIError(403, '访问路径无效。')
         except ValueError as exc:
             raise APIError(403, '访问路径无效。') from exc
         if candidate.name == 'episode.json':
@@ -928,16 +1004,46 @@ class Handler(BaseHTTPRequestHandler):
         self.do_GET()
 
 
-def serve(port=8775, open_browser=False):
+def _wait_for_desktop_close(stream):
+    # A blocking stdin read can stall Windows DLL initialization (NumPy etc).
+    # Only probe the parent pipe. Its write end closes when the host exits.
+    if os.name != 'nt':
+        stream.readline()
+        return
+    import _winapi
+    import msvcrt
+    import time
     try:
-        http = ThreadingHTTPServer(('127.0.0.1', port), Handler)
+        handle = msvcrt.get_osfhandle(stream.fileno())
+        while not _winapi.PeekNamedPipe(handle, 0)[0]:
+            time.sleep(0.35)
+    except OSError:
+        # The parent closes the write end on normal exit and on a crash.
+        pass
+
+
+def serve(port=8775, open_browser=False, desktop=False):
+    if desktop:
+        port_record = data_root() / 'desktop.port'
+        try:
+            previous = int(port_record.read_text('ascii'))
+            port = previous if 1024 <= previous <= 65535 else 0
+        except (OSError, ValueError):
+            port = 0
+    try:
+        try:
+            http = ThreadingHTTPServer(('127.0.0.1', port), Handler)
+        except OSError:
+            if not desktop:
+                raise
+            http = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
     except OSError as exc:
         if open_browser:
             from urllib.request import urlopen
             try:
                 with urlopen(f'http://127.0.0.1:{port}/api/status', timeout=3) as response:
                     existing = json.load(response)
-                if existing.get('kind') == 'universal':
+                if existing.get('kind') == 'universal' and bool(existing.get('listen_only')) == LISTEN_ONLY:
                     import webbrowser
                     webbrowser.open(f'http://127.0.0.1:{port}/')
                     return
@@ -945,15 +1051,25 @@ def serve(port=8775, open_browser=False):
                 pass
         raise RuntimeError(f'无法使用本地端口 {port}，请关闭已有窗口或选择其他端口。') from exc
     http.daemon_threads = True
+    if desktop:
+        import sys
+        port = http.server_port
+        port_record.write_text(str(port), encoding='ascii')
+        def watch_parent():
+            _wait_for_desktop_close(sys.stdin)
+            http.shutdown()
+        threading.Thread(target=watch_parent, daemon=True).start()
     recover_saved_jobs()
-    from .publishing import recover_publications
-    from .workflows import run_background
-    recover_publications()
-    workflow_stop = run_background(_enqueue, _get_job, _package_provider)
+    workflow_stop = threading.Event()
+    if not LISTEN_ONLY:
+        from .publishing import recover_publications
+        from .workflows import run_background
+        recover_publications()
+        workflow_stop = run_background(_enqueue, _get_job, _package_provider)
     if open_browser:
         import webbrowser
         threading.Timer(1, lambda: webbrowser.open(f'http://127.0.0.1:{port}/')).start()
-    print(f'英语视频学习工作室已启动：http://127.0.0.1:{port}', flush=True)
+    print('STUDIO_READY ' + str(port) if desktop else f'英语视频学习工作室已启动：http://127.0.0.1:{port}', flush=True)
     try:
         http.serve_forever(poll_interval=0.4)
     except KeyboardInterrupt:

@@ -20,6 +20,8 @@ def data_root() -> Path:
         # Project-local private data avoids Store-app filesystem virtualization
         # and prevents this edition from sharing another application's queue.
         path = Path(__file__).resolve().parents[1] / 'work' / 'profile'
+    if os.environ.get('STUDIO_LISTEN_ONLY') == '1':
+        path = path / 'listening'
     path.mkdir(parents=True, exist_ok=True)
     return path
 

@@ -439,23 +439,43 @@ def create_media_episode(spec:dict,job_folder:Path,progress)->dict:
     path=Path(source_spec.get('media_path',''))
     if not path.is_file():raise ValueError('找不到导入的媒体，请重新选择文件。')
     media=prepare_media(path,job_folder/'normalized',audio_stream_index=source_spec.get('audio_stream_index'),start_ms=source_spec.get('start_ms',0),end_ms=source_spec.get('end_ms'),progress=progress)
-    episode_id='media-'+str(media['fingerprint'])[:20]
-    folder=output_root()/episode_id;folder.mkdir(parents=True,exist_ok=True)
-    speech_folder=folder
+    from . import smartsub
+    from .listening import create_listening, prepare_cues
+    listening = spec.get('render_mode') == 'listening'
+    generated = 'smartsub' in spec
+    if generated:
+        source_spec['subtitle_path'] = smartsub.transcribe(
+            Path(media['audio_path']), media['fingerprint'], spec['smartsub'], job_folder, progress)
+        source_spec['transcript_kind'] = 'smartsub'
+    elif spec.get('subtitle_path'):
+        source_spec.update(subtitle_path=spec['subtitle_path'], transcript_kind='provided_subtitle')
     reference=str(source_spec.get('transcript') or '')
     cues=[];ref_kind=source_spec.get('transcript_kind') or ('provided_text' if reference else 'none');ref_format='text' if reference else ''
     if source_spec.get('subtitle_path'):
-        parsed=parse_subtitles(Path(source_spec['subtitle_path']));reference=parsed['text'];cues=parsed.get('cues',[])
+        try:
+            parsed=parse_subtitles(Path(source_spec['subtitle_path']))
+        except (ValueError, OSError) as exc:
+            raise smartsub.StudioInputError('无法读取字幕，请检查格式、编码与时间范围。') from exc
+        reference=parsed['text'];cues=parsed.get('cues',[])
         ref_format=parsed.get('kind','text');ref_kind=source_spec.get('transcript_kind') or 'provided_subtitle'
-        offset=int(media.get('source_offset_ms',0));end=offset+round(media['duration_s']*1000)
-        if cues:
-            cues=[{**c,'start_ms':max(0,c['start_ms']-offset),'end_ms':min(end,c['end_ms'])-offset} for c in cues if c['start_ms']<end and c['end_ms']>offset]
+        offset=0 if generated else int(media.get('source_offset_ms',0))
+        if cues or generated:
+            cues=prepare_cues(cues,round(media['duration_s']*1000),offset)
             reference=' '.join(c['text'] for c in cues)
-    if source_spec.get('source_kind')=='bbc':
+    if listening:
+        if not cues:
+            raise smartsub.StudioInputError('逐句精听需要带时间的英文字幕。请选择 SRT、VTT、ASS 或开启妙幕转写。')
+        return create_listening(source_spec, media, cues, ref_kind, output_root(), progress)
+    episode_id='media-'+str(media['fingerprint'])[:20]
+    folder=output_root()/episode_id;folder.mkdir(parents=True,exist_ok=True)
+    speech_folder=folder
+    if source_spec.get('source_kind')=='bbc' and not generated:
         from .transcript import spoken_text
         reference=spoken_text(reference)
     alignment_fingerprint=_alignment_implementation_fingerprint()
     revision=_signature([PROCESSING_VERSION,media['fingerprint'],reference,cues,ref_kind,ref_format,source_spec.get('chapters') or media.get('chapters',[]),get_settings()['model'],get_settings()['base_url'],{'alignment_implementation_sha256':alignment_fingerprint}])
+    if generated:
+        revision=_signature([revision,spec['smartsub']])
     package=_read(folder/'episode.json')
     if package and package.get('processing',{}).get('revision')!=revision and package.get('artifacts',{}).get('study')=='ready':
         episode_id+='-r'+revision[:8];folder=output_root()/episode_id;folder.mkdir(parents=True,exist_ok=True)
@@ -479,6 +499,8 @@ def create_media_episode(spec:dict,job_folder:Path,progress)->dict:
         title=str(source_spec.get('title') or path.stem)[:200]
         package={'version':4,'episode':{'id':episode_id,'title':title,'title_zh':'','source_url':url,'audio_url':'','duration_s':media['duration_s'],'source_date':'','cover':'cover.jpg' if (folder/'cover.jpg').exists() else '', 'audio_file':'audio.mp3','fingerprint':media['fingerprint'],'created_at':datetime.now(timezone.utc).isoformat()},'source':{'kind':kind,'name':{'bbc':'BBC Learning English','youtube':'YouTube','bilibili':'哔哩哔哩','direct':'媒体链接'}.get(kind,'本地视频' if media.get('video_path') else '本地音频'),'url':url,'transcript_kind':ref_kind},'media':{'video_file':'source.mp4' if media.get('video_path') else '', 'audio_file':'audio.mp3','duration_s':media['duration_s'],'source_offset_ms':media.get('source_offset_ms',0),'audio_stream_index':source_spec.get('audio_stream_index')},'sentences':sentences,'words':words,'cards':[],'quality':{},'review':{'official_transcript':reference,'recognized_transcript':' '.join(s['text'] for s in sentences),'approved':False},'render':{'width':1920,'height':1080,'fps':30,'status':'prepared'},'artifacts':{'study':'pending','video':'not_requested'},'processing':{'version':PROCESSING_VERSION,'revision':revision,'speech_chunks':records},'chapters':_chapters(sentences,media['duration_s'],source_spec.get('chapters'))}
         package['source']['reference_format']=ref_format
+        if generated:
+            package['processing']['smartsub']=dict(spec['smartsub'])
         if isinstance(source_spec.get('source_metadata'),dict):
             package['source']['metadata']={k:str(v)[:500] for k,v in source_spec['source_metadata'].items() if k in {'title','uploader','channel','license','upload_date'}}
         package['processing']['alignment_implementation_sha256']=alignment_fingerprint

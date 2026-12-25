@@ -173,6 +173,16 @@ def _remove_vtt_display_carryover(cues: list[dict]) -> list[dict]:
     return result
 
 
+def _dialogue(lines: list[str]) -> dict:
+    """Separate two-line English/Chinese exports, in either display order."""
+    cleaned = [_clean_line(raw) for raw in lines]
+    chinese = [line for line in cleaned if re.search(r"[\u3400-\u9fff]", line)]
+    english = [line for line in cleaned if line not in chinese and line]
+    if chinese and any(re.search("[A-Za-z]", line) for line in english):
+        return {"text": " ".join(english), "translation": " ".join(chinese)}
+    return {"text": _join_rolling_lines(lines)}
+
+
 def _timed_text(text: str, *, rolling: bool = False) -> list[dict]:
     lines = text.replace("\r\n", "\n").replace("\r", "\n").splitlines()
     cues = []
@@ -204,11 +214,13 @@ def _timed_text(text: str, *, rolling: bool = False) -> list[dict]:
         # Plain VTT line wrapping can be genuine repetition. Inline timestamp
         # evidence is handled with original cue context below, not by globally
         # deleting identical lines within every VTT caption.
-        cue = {"start_ms": start, "end_ms": end, "text": _join_rolling_lines(body)}
+        cue = {"start_ms": start, "end_ms": end, **_dialogue(body)}
         if speaker:
             cue['speaker'] = speaker
         if rolling:
             displayed = [(raw, _clean_line(raw)) for raw in body if _clean_line(raw)]
+            if cue.get("translation"):
+                displayed = [(raw, line) for raw, line in displayed if not re.search(r"[\u3400-\u9fff]", line)]
             stamps = [_milliseconds(match[1]) for raw, _ in displayed for match in _INLINE_TIMING.finditer(raw)]
             cue.update(_display_lines=[cleaned for _, cleaned in displayed],
                        _timed_lines=[bool(_INLINE_TIMING.search(raw)) for raw, _ in displayed],
@@ -246,12 +258,13 @@ def _ass_text(text: str) -> list[dict]:
             body = re.sub(r"\\[Nn]", "\n", entry["text"]).replace(r"\h", " ")
             # ASS may deliberately repeat a full sentence on every karaoke
             # event; exact/overlapping duplicate cues are merged below.
-            spoken = _join_rolling_lines(body.splitlines())
+            dialogue = _dialogue(body.splitlines())
+            spoken = dialogue["text"]
             styled_roll = bool(re.search(r"\\(?:[1-4]?c|k[fo]?)(?:[(&\\0-9])", entry["text"], re.I))
             if styled_roll and cues and cues[-1]["text"] == spoken and start <= cues[-1]["end_ms"] + 50:
                 cues[-1]["end_ms"] = max(cues[-1]["end_ms"], end)
             else:
-                cues.append({"start_ms": start, "end_ms": end, "text": spoken})
+                cues.append({"start_ms": start, "end_ms": end, **dialogue})
     return _deduplicate_cues(cues)
 
 

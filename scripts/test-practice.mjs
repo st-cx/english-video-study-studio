@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {build} from 'esbuild';
+const b=await build({entryPoints:['src/practice.ts'],bundle:true,platform:'node',format:'esm',write:false});
+const {compareLine,matchSubtitles}=await import('data:text/javascript;base64,'+Buffer.from(b.outputFiles[0].text).toString('base64'));
+assert.equal(compareLine('I’m ready!',"i'm READY").score,100);
+assert.equal(compareLine('Listen to this clip.','listen this clip').score,75);
+assert.deepEqual(compareLine('word for word','word word').diff.map(d=>d.kind),['correct','missing','correct']);
+assert.equal(compareLine('That is great','That was great').diff[1].kind,'replace');
+assert.equal(compareLine('We listen','We often listen').diff[1].kind,'extra');
+assert.equal(compareLine('Hello','really long wrong input').score,0);
+assert.equal(compareLine('A '.repeat(401),'A'),null);
+assert.deepEqual([...matchSubtitles(['A.mp3','b.mp4'],['b.en.srt'])],[[1,0]]);
+assert.deepEqual([...matchSubtitles(['A.mp3'],['unrelated.vtt'])],[[0,0]]);
+assert.throws(()=>matchSubtitles(['A.mp3','b.mp4'],['different.srt']));
+assert.throws(()=>matchSubtitles(['A.mp3','A.mp4'],['a.srt']));
+assert.throws(()=>matchSubtitles(['A.mp3','b.mp4'],['a.srt','A.en.vtt']));
+console.log('PASS 12 dictation and subtitle matching checks');

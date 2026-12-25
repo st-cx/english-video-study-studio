@@ -28,6 +28,12 @@ def configure_cuda_runtime(python_site: Path | None = None) -> int:
 def speech_runtime_plan() -> dict:
     """Prefer a complete cached large model on CUDA; CPU stays conservative."""
     configure_cuda_runtime()
+    bundled = Path(__file__).resolve().parents[1] / 'runtime' / 'models'
+    for size in ('small', 'tiny'):
+        model = bundled / size
+        if all((model / item).is_file() for item in ('model.bin','config.json','tokenizer.json','vocabulary.txt')):
+            return {'path':str(model), 'model':size, 'snapshot':'bundled-'+size,
+                    'device':'cpu', 'compute_type':'int8'}
     try:
         import ctranslate2
         gpu = ctranslate2.get_cuda_device_count() > 0

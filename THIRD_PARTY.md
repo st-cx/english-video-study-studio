@@ -1,5 +1,11 @@
 # 第三方组件与素材
 
+## Windows 桌面版与妙幕
+
+工作室通过 [SmartSub](https://github.com/buxuku/SmartSub) 的本机 CLI 完成转写，使用 [MIT 许可](https://github.com/buxuku/SmartSub/blob/main/LICENSE)，Copyright (c) 2024 Lin Xiaodong。接口按 v3.13.0 验证。独立安装版与便携版构建时分别保留运行库许可、上游声明和模型信息。源码包仅提供调用代码及构建工具。
+
+桌面窗口使用 Microsoft WebView2 SDK，构建时复制 SDK 的 LICENSE 与 NOTICE。WebView2 Runtime 由系统提供，见[微软的分发说明](https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution)。另用 Windows .NET Framework、CPython、Node.js、Whisper、whisper.cpp 及 Faster Whisper 模型。FFmpeg 来自妙幕自带的 ffmpeg-static，原始 README 和许可位于其二进制所在目录。ffprobe 为单独程序。第三方组件的再分发条件应按实际构建版本核对。
+
 本仓库作者原创源码的授权声明见 [LICENSE](LICENSE)。它不替代依赖、模型、字体、编解码器或媒体本身的许可。安装、修改或再分发第三方组件时，应保留其版权与许可文件，并按所用版本的上游条款处理。
 
 以下为2026-10-19实际安装环境核对的主要组件，供识别许可边界。Python版本是验证环境快照，`requirements.txt`中的范围允许安装其他兼容版本；前端版本记录在 `package-lock.json`。表格不代替所有间接依赖的完整许可清单。

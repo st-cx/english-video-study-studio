@@ -20,4 +20,11 @@ settings.json
 render-props.json
 .DS_Store
 Thumbs.db
+runtime/
+*.exe
+*.dll
+*.bin
+*.pdb
+*.zip
+*.7z
 

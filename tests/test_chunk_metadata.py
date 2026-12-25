@@ -19,6 +19,7 @@ class ChunkMetadataTests(unittest.TestCase):
         plan={'path':'large-fixture','model':'large-v3','snapshot':'large-snapshot','device':'cuda','compute_type':'int8_float16'}
         with tempfile.TemporaryDirectory() as temporary, \
              patch('app.speech_runtime.speech_runtime_plan',return_value=plan), \
+             patch('app.pipeline._local_whisper_path',return_value='medium'), \
              patch('stable_whisper.load_faster_whisper',side_effect=[RuntimeError('missing CUDA'),model]), \
              patch('app.general._boundaries',return_value=[0,2]), \
              patch('app.general.subprocess.run'), \

@@ -1,0 +1,68 @@
+:root{font-family:"Segoe UI","Microsoft YaHei",sans-serif;color:#173237;background:#f5f7f5}
+.studio-shell{--accent:#096652;--ink:#142f36;--muted:#556e70}
+.studio-shell .studio-top{height:70px;border-bottom-color:#dce6e2}
+.studio-shell .studio-logo>span,.studio-shell .primary{background:var(--accent);border-color:var(--accent);color:white}
+.studio-shell .studio-logo b,.studio-shell .panel-title h2,.studio-shell .studio-panel h2,.studio-shell .studio-panel h3{color:var(--ink)}
+.studio-shell .studio-logo small,.studio-shell .studio-local,.studio-shell .panel-title small,.studio-shell .workflow>small{color:var(--muted)}
+.studio-shell .studio-top>button,.studio-shell .queue-filter,.smartsub-controls button{background:white;border:1px solid #c9dcd6;color:#125c50;font-size:13px;border-radius:8px;padding:9px 14px}
+.studio-shell .queue-filter[aria-pressed=true]{background:#e0f1ea}
+.studio-shell .studio-body{margin-top:22px;max-width:1290px}
+.desk-banner{display:flex;align-items:center;justify-content:space-between;gap:26px;color:#fff;background:#102f35;border-radius:18px;padding:32px 42px;overflow:hidden}
+.desk-banner small,.signal-art>div{font:600 11px/1.5 Consolas,monospace;color:#89ddbf;letter-spacing:1.5px}
+.desk-banner h1{font-size:clamp(27px,2.45vw,35px);letter-spacing:-.03em;line-height:1.3;margin:9px 0}
+.desk-banner p{font-size:14px;line-height:1.8;margin:0 0 18px;color:#c9dcdc}
+.desk-banner a{display:inline-block;font-size:13px;font-weight:600;background:#a9ead1;color:#143b37;border-radius:9px;padding:11px 16px}
+.signal-art{width:37%;min-width:260px;flex-shrink:0;padding-right:12px}
+.signal-art svg{display:block;width:100%;margin:10px 0}
+.signal-art>div{letter-spacing:0;font-size:12px;display:flex;align-items:baseline;justify-content:space-between}
+.signal-art>div:first-child{justify-content:flex-start;font:italic 25px Georgia,serif;color:#edf9f4}
+.signal-art b{font:600 12px Consolas,monospace;color:#89ddbf}
+.studio-shell .studio-workspace{gap:20px;margin-top:18px}
+.studio-shell .studio-panel{border-color:#dce6e2;border-radius:16px}
+.studio-shell .studio-panel.create{padding-top:23px}
+.studio-shell .input-tabs{margin-bottom:18px}
+.studio-shell .input-tabs button{font-size:15px;color:var(--muted)}
+.studio-shell .input-tabs button[aria-pressed=true]{font-weight:600;color:var(--accent);border-color:var(--accent)}
+.studio-shell .connection-dot.configured{color:var(--accent);background:#e4f3ed}
+.studio-shell .submit{font-weight:600;font-size:15px}
+.studio-shell .primary:hover,.desk-banner a:hover{filter:brightness(1.09)}
+.production{margin:0 0 18px;padding:0;border:0;min-width:0}
+.production legend,.studio-shell .local-fields>label,.studio-shell .studio-panel form>label,.studio-shell .input-options>label,.studio-shell .settings-grid>label{font-size:14px;color:#274444;line-height:1.5}
+.production legend{padding:0;margin-bottom:9px}
+.production-modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.production-modes button{background:white;border:1px solid #d3dfdb;border-radius:11px;padding:15px;text-align:left;position:relative;min-width:0}
+.production-modes button[aria-pressed=true]{border-color:#21816b;background:#f0f9f5;box-shadow:inset 0 0 0 .5px #21816b}
+.production-modes button:after{content:'';position:absolute;right:15px;top:17px;width:13px;height:13px;box-sizing:border-box;border-radius:50%;border:1px solid #bbccc7}
+.production-modes button[aria-pressed=true]:after{background:#14705f;border:3px solid white;box-shadow:0 0 0 1px #21816b}
+.production-modes b{font-size:15px;color:var(--ink)}
+.production-modes span,.production p,.studio-shell .form-hint,.studio-shell .local-fields small,.studio-shell .upload-zone small,.studio-shell .empty p,.studio-shell .workflow li p,.studio-shell .library-item small{display:block;color:var(--muted);font-size:13px;line-height:1.7;margin:5px 0 0}
+.production-toggle{display:flex;gap:9px;align-items:center;cursor:pointer;margin-top:16px;font-size:14px;font-weight:600}
+.production-toggle input{width:17px;height:17px;accent-color:var(--accent);margin:0}
+.production-toggle small{margin-left:auto;color:#536c71;font-size:12px;font-weight:400}
+.production-toggle small[data-ready=true]{color:var(--accent)}
+.smartsub-details{margin-top:12px;padding:14px;border-radius:10px;background:#f3f7f6}
+.smartsub-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:12px;align-items:end}
+.smartsub-controls label{font-size:13px;color:var(--muted)}
+.smartsub-controls :is(select,input){margin-top:6px}
+.smartsub-details a{text-decoration:underline;color:var(--accent)}
+.installed-models{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--muted);margin-top:9px}
+.installed-models button{background:white;border:1px solid #b9d6cb;border-radius:6px;padding:4px 8px;overflow-wrap:anywhere}
+.installed-models button[aria-pressed=true]{background:var(--accent);color:white}
+.studio-shell .studio-panel .upload-zone{background:#f8fbfa;border-color:#acccc2}
+.studio-shell .upload-zone b,.studio-shell .upload-zone>span,.studio-shell .advanced summary,.studio-shell .workflow li b,.studio-shell .library-item b{color:#155d51}
+.studio-shell .upload-zone:focus-within,.studio-shell .upload-zone:hover{border-color:#0b735e;background:#f0faf5}
+.studio-shell .library input{margin-bottom:9px}
+.studio-shell .library-item b,.studio-shell .library-item small,.studio-shell .job-card h3{overflow-wrap:anywhere}
+.studio-shell .studio-workspace>div,.studio-shell .studio-sidebar{min-width:0}
+.studio-shell .studio-panel :is(input:not([type=checkbox]):not([type=file]),select,textarea){background:#fff;border-color:#cddad6;color:#223e42;font-size:14px}
+.studio-shell .studio-panel ::placeholder{color:#687d80}
+.studio-shell .studio-panel :focus-visible{outline:3px solid #92d1bd}
+.studio-shell .creator-disclosure{margin-top:14px;border-color:#dce6e2}
+.studio-shell .creator-disclosure>summary{font-size:14px;color:#294b4c}
+.studio-shell .creator-disclosure>summary span{color:var(--muted)}
+.studio-shell .job-card progress{accent-color:var(--accent)}
+.studio-shell .promote{color:#17584f;font-size:13px;cursor:pointer}
+.studio-shell .promote p{max-width:420px;line-height:1.7;color:#51696b}
+.studio-shell .promote summary{padding:8px 0}
+@media(max-width:900px){.signal-art{display:none}.desk-banner{padding:25px}.studio-shell .studio-workspace{grid-template-columns:1fr}.studio-shell .studio-sidebar{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.studio-shell .studio-body{margin-top:14px}.studio-shell .studio-top{height:62px}.studio-shell .studio-top>button{font-size:12px;padding:8px 10px}.desk-banner{border-radius:13px;padding:22px}.desk-banner p{font-size:13px}.production-modes button{padding:12px 10px}.production-modes button:after{right:10px;top:15px}.production-modes span{font-size:12px}.production-toggle{font-size:13px;flex-wrap:wrap;gap:6px}.production-toggle small{font-size:11px}.smartsub-controls{grid-template-columns:1fr}.studio-shell .studio-sidebar{grid-template-columns:1fr}.studio-shell .input-tabs button{font-size:14px}.studio-shell .queue-filter{font-size:12px;padding:7px}.studio-shell .panel-title{flex-wrap:wrap;gap:8px}.studio-shell .creator-disclosure>summary span{display:none}.studio-shell .studio-panel :is(input:not([type=checkbox]):not([type=file]),select,textarea){font-size:16px}}

@@ -99,6 +99,57 @@ class UniversalServerTests(unittest.TestCase):
         (folder / 'study.html').write_text('<h1>Offline lesson</h1>', encoding='utf-8')
         return package
 
+    @unittest.skipUnless(os.name == 'nt', 'Windows desktop pipe')
+    def test_desktop_shutdown_pipe_does_not_block_native_imports(self):
+        # This must finish importing while the parent still holds stdin open.
+        import importlib.util
+        if not importlib.util.find_spec('numpy'):
+            self.skipTest('numpy only installed in the full runtime')
+        code = """
+import sys, threading, time
+from app.server import _wait_for_desktop_close
+watch = threading.Thread(target=_wait_for_desktop_close, args=(sys.stdin,))
+watch.start()
+time.sleep(0.2)
+import numpy
+assert watch.is_alive()
+print('ready', flush=True)
+watch.join(5)
+assert not watch.is_alive()
+"""
+        with subprocess.Popen([sys.executable, '-c', code], cwd=ROOT, stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE) as process:
+            guard = threading.Timer(20, process.kill)
+            guard.start()
+            try:
+                self.assertEqual(process.stdout.readline().strip(), b'ready')
+            finally:
+                process.stdin.close()
+                process.wait(timeout=10)
+                guard.cancel()
+            self.assertEqual(process.returncode, 0, process.stderr.read())
+
+    def test_teaching_confirmation_uses_only_original_source_and_cache(self):
+        package = self.package()
+        package['mode'] = 'listening'
+        (self.outputs / 'episode-test/episode.json').write_text(json.dumps(package), encoding='utf-8')
+        source = {'url': 'https://example.org/lesson.mp4', 'render_mode': 'listening',
+                  'smartsub': {'engine': 'builtin', 'model': 'tiny-q5_1'}}
+        original = server._enqueue(source, start_immediately=False)
+        server._set_job(original, status='complete', episode_id='episode-test')
+        endpoint = '/api/jobs/' + original + '/teach'
+        self.assertEqual(self.request('POST', endpoint, {'confirm_teaching': True})[0], 409)
+        with patch.object(server, 'has_api_key', return_value=True):
+            self.assertEqual(self.request('POST', endpoint, {})[0], 409)
+            self.spawned.assert_not_called()
+            status, result, _ = self.request('POST', endpoint, {
+                'confirm_teaching': True, 'base_job': 'a'*32, 'url': 'https://example.org/other'})
+        self.assertEqual(status, 202, result)
+        task = json.loads(server._get_job(result['job_ids'][0])['input_json'])
+        self.assertEqual(task['base_job'], original)
+        self.assertEqual(task['spec'], {**source, 'render_mode': 'page'})
+        self.assertEqual(server._get_job(original)['status'], 'complete')
+
     def test_raw_multichunk_upload_hash_and_subtitle_association(self):
         subtitle = self.upload(b'1\n00:00:00,100 --> 00:00:01,000\nHello.\n', 'lesson.srt', 'subtitle')
         self.assertNotIn('job_ids', subtitle)
