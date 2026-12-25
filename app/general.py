@@ -465,7 +465,36 @@ def create_media_episode(spec:dict,job_folder:Path,progress)->dict:
     if listening:
         if not cues:
             raise smartsub.StudioInputError('逐句精听需要带时间的英文字幕。请选择 SRT、VTT、ASS 或开启妙幕转写。')
-        return create_listening(source_spec, media, cues, ref_kind, output_root(), progress)
+        from .listening import ambiguous, aligned_groups
+        refined=[]
+        models=Path(__file__).resolve().parents[1]/'runtime'/'models'
+        if (generated and media['duration_s'] <= 120 and ambiguous(cues)
+                and os.getenv('STUDIO_LISTEN_ONLY')!='1'
+                and any(all((models/name/f).is_file() for f in
+                            ('config.json','model.bin','vocabulary.txt','tokenizer.json'))
+                        for name in ('tiny','small'))):
+            # A callback can interrupt a job. Never swallow a pause as an ASR fallback.
+            interrupted=False
+            def report(stage,percent,message):
+                nonlocal interrupted
+                try:
+                    progress('align',55+int(percent*.3),'复核疑似断句 · '+message)
+                except Exception:
+                    interrupted=True
+                    raise
+            try:
+                cache=job_folder/'listening-alignment'
+                cache.mkdir(exist_ok=True)
+                measured,_=_transcribe_chunks(Path(media['audio_path']),media['duration_s'],
+                                              cache,media['fingerprint'],report)
+                refined=aligned_groups(cues,measured,round(media['duration_s']*1000))
+            except (OSError,RuntimeError,ValueError,ImportError,subprocess.SubprocessError):
+                if interrupted:
+                    raise
+            if not refined:
+                progress('align',78,'本机复核不一致或不可用，保留字幕时间，可在练习页手动调整。')
+        return create_listening(source_spec, media, refined or cues, ref_kind, output_root(), progress,
+                                aligned=bool(refined))
     episode_id='media-'+str(media['fingerprint'])[:20]
     folder=output_root()/episode_id;folder.mkdir(parents=True,exist_ok=True)
     speech_folder=folder

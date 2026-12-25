@@ -1,0 +1,35 @@
+1
+00:00:00,120 --> 00:00:02,200
+Welcome to your English study studio.
+
+2
+00:00:03,170 --> 00:00:04,910
+You can learn from short clips,
+
+3
+00:00:05,090 --> 00:00:05,890
+interviews,
+
+4
+00:00:05,920 --> 00:00:07,000
+and long courses.
+
+5
+00:00:08,000 --> 00:00:09,880
+Listen to one sentence. Notice
+
+6
+00:00:10,550 --> 00:00:11,820
+useful expressions,
+
+7
+00:00:11,820 --> 00:00:13,420
+and then play it again. Small
+
+8
+00:00:14,050 --> 00:00:14,490
+steps
+
+9
+00:00:15,130 --> 00:00:16,490
+can make a real difference.

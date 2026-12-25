@@ -333,11 +333,15 @@ def _normalize_spec(raw):
 
 def _enqueue(spec, operation='create', extra=None, start_immediately=True):
     identity = {key: value for key, value in spec.items() if key not in {'media_path', 'subtitle_path', 'title'}}
+    if spec.get('render_mode')=='listening' and spec.get('smartsub'):
+        identity['segmentation'] = 2
     signature = hashlib.sha256(json.dumps([operation, identity, extra or {}], sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     db = connect()
     try:
         db.execute('BEGIN IMMEDIATE')
-        for row in db.execute("SELECT id,input_json FROM jobs WHERE status IN ('queued','running','pause_requested','paused','review','complete')").fetchall():
+        for row in db.execute("SELECT id,input_json,status FROM jobs WHERE status IN ('queued','running','pause_requested','paused','review','complete')").fetchall():
+            if operation=='export' and row['status']=='complete':
+                continue
             if json.loads(row['input_json'] or '{}').get('dedup_key') == signature:
                 db.commit()
                 return row['id']
@@ -409,8 +413,9 @@ def _run_job(job_id):
                 path = _package_file(row['episode_id'])
                 package = json.loads(path.read_text(encoding='utf-8'))
                 _validate_export(package, inputs.get('start_ms', 0), inputs.get('end_ms'))
-                result = export_video(path, path.parent, _progress(job_id), start_ms=inputs.get('start_ms', 0), end_ms=inputs.get('end_ms'))
-                inputs['export_file'] = str(Path(result).resolve().relative_to(path.parent.resolve()))
+                result = export_video(path, path.parent, _progress(job_id), start_ms=inputs.get('start_ms', 0), end_ms=inputs.get('end_ms'),
+                                      profile=inputs.get('profile','landscape'),reuse=True)
+                inputs['export_file'] = Path(result).resolve().relative_to(path.parent.resolve()).as_posix()
                 _set_job(job_id, input_json=json.dumps(inputs, ensure_ascii=False))
                 package = json.loads(path.read_text(encoding='utf-8'))
             else:
@@ -464,7 +469,7 @@ def recover_saved_jobs():
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = 'EnglishVideoStudio/0.7.0'
+    server_version = 'EnglishVideoStudio/0.8.0'
 
     def log_message(self, fmt, *args):
         LOG.info('%s %s', self.command, urlparse(self.path).path)
@@ -488,7 +493,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Length', str(len(body)))
         self.end_headers()
         if self.command != 'HEAD':
-            self.wfile.write(body)
+            try:
+                self.wfile.write(body)
+            except (BrokenPipeError,ConnectionAbortedError,ConnectionResetError):
+                self.close_connection=True
 
     def _body(self):
         if self.headers.get('Transfer-Encoding'):
@@ -527,11 +535,23 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self._guard()
             route = urlparse(self.path)
+            if route.path == '/api/practice':
+                from .practice_log import history
+                return self._json(200, history())
+            if route.path == '/api/practice/examples':
+                from .practice_log import examples
+                params = parse_qs(route.query)
+                try:
+                    matches = examples(output_root(),params.get('word',[''])[0],params.get('lesson',[''])[0],
+                                       int(params.get('start',['-1'])[0]))
+                except ValueError:
+                    raise APIError(400,'请输入单个英文词。')
+                return self._json(200, matches)
             if LISTEN_ONLY and route.path.startswith(('/api/workflows', '/api/publishing', '/api/review-feedback')):
                 raise APIError(403, '轻量入口不提供此功能。')
             if route.path == '/api/status':
                 settings = get_settings()
-                return self._json(200, {'name': '英语视频学习工作室', 'kind': 'universal', 'version': '0.7.0',
+                return self._json(200, {'name': '英语视频学习工作室', 'kind': 'universal', 'version': '0.8.0',
                                         'smartsub': {'available': smartsub.launcher() is not None, 'engines': smartsub.ENGINES, 'default_model': smartsub.DEFAULT_MODEL},
                                         'listen_only': LISTEN_ONLY,
                                         'bundled': (ROOT / 'runtime/python/python.exe').is_file(),
@@ -551,7 +571,13 @@ class Handler(BaseHTTPRequestHandler):
                 from .issue_review import feedback
                 return self._json(200, feedback(_read_package(parse_qs(route.query).get('episode_id', [''])[0])))
             if route.path == '/api/episode':
-                return self._json(200, _private_value(_read_package(parse_qs(route.query).get('id', [''])[0])))
+                params=parse_qs(route.query)
+                package=_read_package(params.get('id',[''])[0])
+                if 'practice_copy' in params and package.get('mode')=='listening':
+                    from .practice_log import practice_copy
+                    package['practice_copy']=practice_copy(package)
+                    package['timing_method']=package.get('processing',{}).get('timing','subtitle_cues')
+                return self._json(200, _private_value(package))
             preview = re.fullmatch(r'/api/uploads/([a-f0-9]{32})/preview', route.path)
             if preview:
                 self._guard(True)
@@ -580,9 +606,39 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self._guard(True)
             path, body = urlparse(self.path).path, self._body()
+            if path == '/api/practice/cues':
+                from .practice_log import practice_copy
+                try:
+                    return self._json(200,practice_copy(_read_package(str(body.get('lesson',''))),body))
+                except ValueError:
+                    raise APIError(409,'分句格式有误或其他窗口已修改此课。请刷新后核对。')
+            if path == '/api/practice':
+                from .practice_log import history
+                try:
+                    return self._json(200,history(body))
+                except ValueError:
+                    raise APIError(400,'学习记录格式不正确或编号冲突。')
             if LISTEN_ONLY and (path.startswith(('/api/workflows', '/api/publishing', '/api/review-feedback',
                                                 '/api/settings', '/api/sources')) or path.endswith(('/continue','/export','/teach'))):
                 raise APIError(403, '轻量入口不提供此功能。')
+            if path in ('/api/translation/preview','/api/translation/save'):
+                if LISTEN_ONLY:
+                    raise APIError(403,'轻量入口不提供精读课修订。')
+                from .revisions import revise
+                episode_id=str(body.get('episode_id',''))
+                def busy():
+                    raise APIError(409,'正在制作课程，请稍后重试。')
+                try:
+                    with production_lock(waiting=busy):
+                        report=revise(_read_package(episode_id),_package_file(episode_id).parent,body,
+                                      commit=path.endswith('/save'))
+                except ValueError as exc:
+                    raise APIError(409,str(exc))
+                return self._json(200,report)
+            if path in ('/api/video/check','/api/video/export'):
+                if LISTEN_ONLY:
+                    raise APIError(403,'轻量入口不提供视频制作。')
+                return self._video_request(str(body.get('episode_id','')),body,check=path.endswith('check'))
             if path.startswith(('/api/workflows', '/api/publishing', '/api/review-feedback')):
                 return self._creator_post(path, body)
             if path == '/api/settings':
@@ -878,14 +934,7 @@ class Handler(BaseHTTPRequestHandler):
         if action == 'export':
             if not row.get('episode_id'):
                 raise APIError(409, '请先生成学习包。')
-            package = _read_package(row['episode_id'])
-            start, end = body.get('start_ms', 0), body.get('end_ms')
-            _validate_export(package, start, end)
-            revision = hashlib.sha256(json.dumps({key: package.get(key) for key in ('sentences', 'words', 'cards', 'phrases', 'layout')},
-                                                   sort_keys=True, ensure_ascii=False).encode()).hexdigest()
-            export_id = _enqueue({'title': package['episode']['title']}, operation='export',
-                                 extra={'episode_id': row['episode_id'], 'start_ms': start, 'end_ms': end, 'package_revision': revision})
-            return self._json(202, {'accepted': True, 'job_ids': [export_id]})
+            return self._video_request(row['episode_id'],body)
         inputs = json.loads(row['input_json'] or '{}')
         expected = {'resume': 'paused', 'retry': 'failed', 'continue': 'review'}[action]
         if row['status'] != expected:
@@ -933,6 +982,34 @@ class Handler(BaseHTTPRequestHandler):
         if not candidate.is_file():
             raise APIError(503, '请先构建并启动工作室。')
         return self._serve_path(candidate)
+
+    def _video_request(self, episode_id, body, check=False):
+        from .renderer import video_name
+        from .render_identity import verify_render
+        package = _read_package(episode_id)
+        profile=body.get('profile','landscape')
+        if profile not in ('landscape','portrait'):
+            raise APIError(400,'请选择横屏或竖屏。')
+        duration=round(float(package['episode']['duration_s'])*1000)
+        start,end=body.get('start_ms',0),body.get('end_ms')
+        end=duration if end is None else end
+        _validate_export(package,start,end)
+        if check:
+            rel=video_name(profile,start,end,duration)
+            folder=_package_file(episode_id).parent
+            if not (folder/rel).is_file():
+                return self._json(200,{'message':'还没有该画幅和范围的成片，可直接导出。'})
+            try:
+                record=verify_render(package,folder,rel)
+                if record['range']!={'start_ms':start,'end_ms':end} or record.get('profile','landscape')!=profile:
+                    raise ValueError('片段范围或画幅不一致，请重新导出。')
+            except ValueError as exc:
+                return self._json(200,{'message':str(exc)})
+            return self._json(200,{'message':'成片与本地课程、素材和制作组件一致。',
+                                   'url':'/files/'+quote(episode_id)+'/'+rel})
+        export_id = _enqueue({'title':package['episode']['title']},operation='export',
+                             extra={'episode_id':episode_id,'start_ms':start,'end_ms':end,'profile':profile})
+        return self._json(202,{'accepted':True,'job_ids':[export_id]})
 
     def _serve_output(self, raw_path):
         parts = [unquote(part) for part in raw_path.split('/') if part][1:]

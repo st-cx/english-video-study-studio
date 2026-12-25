@@ -1,4 +1,19 @@
-# 产品定位与差异化依据
+# 从错词到可修订的精听课
+
+## v0.8.0 参考了哪些工作方式
+
+| 产品 | 关注的设计 | 工作室如何实现 |
+| --- | --- | --- |
+| [LinguaClip](https://github.com/Samuelxiaozhuofeng/LinguaClip)、[Echo Loop](https://github.com/echo-loop/Echo-Loop) | 听写反馈与原声回放 | 对比漏词、替换、多写，由学习者回听后确认错因，再尝试含相同词的另一句 |
+| [Lingua Study](https://github.com/ObsidianRelay/lingua-study) | 复习记录、长期回顾和笔记 | 本机事件档案，区分提示、独立通过、首次延迟复测和换句尝试，导出 Markdown 和 JSON |
+| [多邻听](https://github.com/VeejaLiu/duolinting) | 将校对与学习放在同一流程 | 快速课就地拆句合句，精读课先预览改译文的影响，再同步离线页、字幕和笔记 |
+| [Listen Lab](https://github.com/wumajiehechuan-lab/listen-lab)、[SmartSub](https://github.com/buxuku/SmartSub) | 从音视频生成字幕和可交付的教学视频 | 调用妙幕本地 CLI，把时间轴复用于课堂讲义、横屏和竖屏教学片，绑定媒体、成片、时间范围与渲染组件 |
+
+以上是产品设计参考。对妙幕使用公开自动化接口，其余列出的学习工具无须安装。各项目按自己的许可与版本维护。
+
+可以复测的价值在于改稿后能追到受影响的内容，以及学习时能分清首次无提示表现和反复练习后的表现。当前[断句数据与比较方法](BENCHMARK.md)只验证了少量合成素材。尚无自然口语和真实学习者对照试验，也没有得出竞品排名。
+
+## 早期调研与发布记录
 
 核实日期：2026-10-22。以下是官方产品页面、项目仓库和平台文档的功能对照，不代表对所有产品、所有版本的穷尽调查。不能据此宣称“全球首创”或保证学习效果。
 

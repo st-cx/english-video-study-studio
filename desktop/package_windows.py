@@ -22,9 +22,9 @@ compiler = Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.
 common = [str(compiler),'/nologo','/platform:x64','/target:winexe','/optimize+','/codepage:65001',
           r'/win32icon:desktop\studio.ico',r'/win32manifest:desktop\Studio.manifest',
           '/r:System.Windows.Forms.dll','/r:System.Drawing.dll']
-portable = out/'EnglishStudio-0.7.0-Portable-x64.zip'
+portable = out/'EnglishStudio-0.8.0-Portable-x64.zip'
 full = base.parent/'Full-x64.zip'
-installer = out/'EnglishStudio-0.7.0-Setup-x64.exe'
+installer = out/'EnglishStudio-0.8.0-Setup-x64.exe'
 
 def digest(file):
     with file.open('rb') as f:
@@ -52,7 +52,7 @@ def prepare():
                 p = base/rel
                 p.parent.mkdir(exist_ok=True,parents=True)
                 shutil.copy2(f,p)
-    for f in ['app.py','README.md','THIRD_PARTY.md','LICENSE','package.json','package-lock.json',
+    for f in ['app.py','README.md','README.zh-CN.md','THIRD_PARTY.md','LICENSE','package.json','package-lock.json',
               'tsconfig.json','requirements.txt','requirements-gpu.txt','SECURITY.md']:
         shutil.copy2(ROOT/f,base/f)
     (base/'网页学习.cmd').write_text('@echo off\ncd /d "%~dp0"\nstart "" "%~dp0EnglishStudio.exe" --web\n', encoding='ascii')

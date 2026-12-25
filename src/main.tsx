@@ -10,6 +10,7 @@ import type {SmartSubStatus,Transcription} from './ProductionOptions';
 import {matchSubtitles} from './practice';
 import './workspace.css';
 import {CreatorStudio} from './CreatorStudio';
+import {ProgressDesk} from './Progress';
 
 type Job={mode?:string;id:string;episode_id:string;title:string;status:string;stage:string;progress:number;message:string;error?:string;study_url?:string;video_url?:string};
 type Status={bundled?:boolean;listen_only?:boolean;smartsub?:SmartSubStatus;api_key_configured:boolean;model:string;base_url:string};
@@ -36,7 +37,7 @@ type ReviewFinding={start_ms:number;end_ms:number;reason:string;recognized?:stri
 function Review({job,onContinue}:{job:Job;onContinue:(text:string,chapterId?:string)=>Promise<void>}){
   const [pkg,setPkg]=useState<EpisodePackage|null>(null),[text,setText]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[chapterId,setChapterId]=useState('');
   const audio=useRef<HTMLAudioElement>(null),stopAt=useRef<number|null>(null);
-  useEffect(()=>{let active=true;api<EpisodePackage>(`/api/episode?id=${encodeURIComponent(job.episode_id)}`).then(p=>{if(!active)return;setPkg(p);const first=p.chapters?.find(c=>c.status==='review');setChapterId(first?.id||'');setText(first?p.sentences.filter(s=>s.start_ms>=first.start_ms&&s.start_ms<first.end_ms).map(s=>s.text).join('\n'):p.review.recognized_transcript||'');}).catch(e=>setError(message(e)));return()=>{active=false;};},[job.episode_id]);
+  useEffect(()=>{let active=true;api<EpisodePackage>(`/api/episode?practice_copy=1&id=${encodeURIComponent(job.episode_id)}`).then(p=>{if(!active)return;setPkg(p);const first=p.chapters?.find(c=>c.status==='review');setChapterId(first?.id||'');setText(first?p.sentences.filter(s=>s.start_ms>=first.start_ms&&s.start_ms<first.end_ms).map(s=>s.text).join('\n'):p.review.recognized_transcript||'');}).catch(e=>setError(message(e)));return()=>{active=false;};},[job.episode_id]);
   function choose(id:string){setChapterId(id);if(!id&&pkg?.chapters?.some(c=>c.status==='review')){setText('');return;}const c=pkg?.chapters?.find(c=>c.id===id);setText(c?pkg!.sentences.filter(s=>s.start_ms>=c.start_ms&&s.start_ms<c.end_ms).map(s=>s.text).join('\n'):pkg?.review.recognized_transcript||'');}
   async function replay(item:ReviewFinding){const player=audio.current;if(!player)return;stopAt.current=(item.end_ms+1800)/1000;player.currentTime=Math.max(0,(item.start_ms-1800)/1000);try{await player.play();}catch(e){setError(message(e));}}
   const chapters=pkg?.chapters?.filter(c=>c.status==='review'&&(!chapterId||c.id===chapterId))||[];
@@ -51,13 +52,58 @@ function Review({job,onContinue}:{job:Job;onContinue:(text:string,chapterId?:str
   </>}<label>校正后的英文稿<textarea value={text} onChange={e=>setText(e.target.value)} rows={8}/></label><button disabled={busy||!pkg||!text.trim()} className="primary" onClick={async()=>{setBusy(true);setError('');try{await onContinue(text,chapterId||undefined);}catch(e){setError(message(e));}finally{setBusy(false);}}}>{busy?'正在继续…':'确认并继续'}</button></details>;
 }
 
+function VideoDesk({courses,refresh}:{courses:EpisodeItem[];refresh:()=>Promise<void>}){
+  const [chosen,select]=useState(''), [profile,setProfile]=useState('landscape');
+  const [start,from]=useState(''),[end,to]=useState('');
+  const [result,set]=useState<{message:string;url?:string}>(),[busy,toggle]=useState(false);
+  const [batch,list]=useState<{name:string;message:string;valid:boolean}[]>([]);
+  if(!courses.length)return null;
+  async function checkAll(){
+    toggle(true);set(undefined);list([]);
+    try{
+      for(const item of courses){
+        const body=JSON.stringify({episode_id:item.id,profile:'landscape'});
+        const report=await api<{url?:string;message:string}>('/api/video/check',{method:'POST',body})
+          .catch(e=>({message:message(e),url:undefined}));
+        list(old=>[...old,{name:item.title_zh||item.title,message:report.message,valid:!!report.url}]);
+      }
+    }finally{toggle(false)}
+  }
+  async function run(check:boolean){
+    toggle(true);set(undefined);
+    try{
+      const body=JSON.stringify({...range(start,end),episode_id:chosen||courses[0].id,profile});
+      const record=await api<{message:string;url?:string}>(check?'/api/video/check':'/api/video/export',{method:'POST',body});
+      set(check?record:{message:'任务已进入制作队列，可在队列中查看进度和下载。'});
+      if(!check)await refresh();
+    }catch(e){set({message:message(e)});}finally{toggle(false);}
+  }
+  return <details className="video-desk studio-panel"><summary>成片检查与分段导出</summary>
+    <fieldset disabled={busy} onChange={()=>set(undefined)}>
+      <label>精读课<select value={chosen||courses[0].id} onChange={e=>select(e.target.value)}>
+        {courses.map(e=><option value={e.id} key={e.id}>{e.title_zh||e.title}</option>)}</select></label>
+      <label>视频画幅<select value={profile} onChange={e=>setProfile(e.target.value)}>
+        <option value="landscape">横屏 16∶9 · 1920 × 1080</option><option value="portrait">竖屏 9∶16 · 1080 × 1920</option></select></label>
+      <div><input aria-label="片段开始" placeholder="起点 0:00" value={start} onChange={e=>from(e.target.value)}/>
+      <input aria-label="片段结束" placeholder="终点 留空到结尾" value={end} onChange={e=>to(e.target.value)}/></div>
+      <p>填秒数或分秒。先核对旧成片，导出时只重做失效或缺失的版本。同一画幅和区间的旧文件在成功后被替换。</p>
+      <div><button onClick={()=>void run(true)}>检查成片</button><button className="primary" onClick={()=>void run(false)}>导出 MP4</button></div>
+      <button onClick={()=>void checkAll()}>检查全部横屏整课 · {courses.length}</button>
+    </fieldset>
+    {batch.length>0&&<details className="migration-report" open>
+      <summary>已检查 {batch.length} 课 · 通过 {batch.filter(r=>r.valid).length} 课</summary>
+      {batch.map((r,i)=><p key={i}><b>{r.name}</b><br/>{r.message}</p>)}</details>}
+    <p role="status">{busy?'正在检查…':result?.message} {result?.url&&<a download href={result.url}>下载视频 ↓</a>}</p>
+  </details>
+}
 function JobRow({job,action,lite}:{job:Job;action:(job:Job,verb:string,payload?:object)=>Promise<void>;lite:boolean}){
+  const [profile,setProfile]=useState('landscape');
   const [start,setStart]=useState(''),[end,setEnd]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const run=async(verb:string,payload?:object)=>{setBusy(true);setError('');try{await action(job,verb,payload);}catch(e){setError(message(e));}finally{setBusy(false);}};
   return <article className="job-card" data-job-id={job.id}><div className="job-top"><div><small>{statusNames[job.status]||job.status}</small><h3>{job.title||'新学习任务'}</h3></div><span>{Math.round(job.progress||0)}%</span></div><progress value={job.progress||0} max="100"/><p>{job.message||job.stage}</p>{job.error&&<p className="job-error">{job.error}</p>}{error&&<p role="alert" className="job-error">{error}</p>}<div className="job-actions">{job.study_url&&<a className="secondary" href={'/?episode='+encodeURIComponent(job.episode_id)}>打开学习页 ↗</a>}{!lite&&job.mode==='listening'&&job.status==='complete'&&<details className="promote"><summary>继续制作精读课</summary>
     <p>沿用本次原声和字幕，独立逐词对齐。英文文本和上下文会发给已配置的教学模型，原有精听包会保留。</p>
     <button type="button" disabled={busy} onClick={()=>void run('teach',{confirm_teaching:true})}>确认并生成精读页</button>
-  </details>}{job.video_url&&<a className="secondary" href={job.video_url} download>下载视频</a>}{['running','queued'].includes(job.status)&&<button disabled={busy} onClick={()=>void run('pause')}>暂停</button>}{job.status==='paused'&&<button disabled={busy} onClick={()=>void run('resume')}>继续处理</button>}{job.status==='failed'&&<button disabled={busy} onClick={()=>void run('retry')}>重试失败步骤</button>}{['ready','prepared','completed','complete','review'].includes(job.status)&&job.episode_id&&job.mode!=='listening'&&<details className="export-panel"><summary>导出学习视频</summary><label>开始<input value={start} onChange={e=>setStart(e.target.value)} placeholder="留空从头"/></label><label>结束<input value={end} onChange={e=>setEnd(e.target.value)} placeholder="留空到结尾"/></label><small>可填秒数或 01:20。留空导出全片。</small><button disabled={busy} onClick={()=>{try{void run('export',range(start,end));}catch(e){setError(message(e));}}}>导出 MP4</button></details>}</div>{job.status==='review'&&job.episode_id&&<Review job={job} onContinue={(corrected_transcript,chapter_id)=>run('continue',{corrected_transcript,chapter_id})}/>}</article>;
+  </details>}{job.video_url&&<a className="secondary" href={job.video_url} download>下载视频</a>}{['running','queued'].includes(job.status)&&<button disabled={busy} onClick={()=>void run('pause')}>暂停</button>}{job.status==='paused'&&<button disabled={busy} onClick={()=>void run('resume')}>继续处理</button>}{job.status==='failed'&&<button disabled={busy} onClick={()=>void run('retry')}>重试失败步骤</button>}{['ready','prepared','completed','complete','review'].includes(job.status)&&job.episode_id&&job.mode!=='listening'&&<details className="export-panel"><summary>导出学习视频</summary><select aria-label="导出画幅" value={profile} onChange={e=>setProfile(e.target.value)}><option value="landscape">横屏 16∶9</option><option value="portrait">竖屏 9∶16</option></select><label>开始<input value={start} onChange={e=>setStart(e.target.value)} placeholder="留空从头"/></label><label>结束<input value={end} onChange={e=>setEnd(e.target.value)} placeholder="留空到结尾"/></label><small>可填秒数或 01:20。留空导出全片。</small><button disabled={busy} onClick={()=>{try{void run('export',{...range(start,end),profile});}catch(e){setError(message(e));}}}>导出 MP4</button></details>}</div>{job.status==='review'&&job.episode_id&&<Review job={job} onContinue={(corrected_transcript,chapter_id)=>run('continue',{corrected_transcript,chapter_id})}/>}</article>;
 }
 function Studio(){
   const [preferQuick,setQuick]=useState(false),[choice,setChoice]=useState<Transcription|null>(null);
@@ -105,7 +151,7 @@ function Studio(){
     document.addEventListener('visibilitychange',update);
     return()=>{stopped=true;window.clearTimeout(timer);document.removeEventListener('visibilitychange',update);};
   },[refresh,running,opening]);
-  useEffect(()=>{const id=new URLSearchParams(location.search).get('episode');if(id)api<EpisodePackage>(`/api/episode?id=${encodeURIComponent(id)}`).then(setOpening).catch(e=>setError(message(e)));},[]);
+  useEffect(()=>{const id=new URLSearchParams(location.search).get('episode');if(id)api<EpisodePackage>(`/api/episode?practice_copy=1&id=${encodeURIComponent(id)}`).then(setOpening).catch(e=>setError(message(e)));},[]);
   const inputUrls=()=>urls.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
   function spec(){const limits=range(start,end);if(track.trim()&&!/^\d+$/.test(track.trim()))throw Error('音轨索引需要填写非负整数。');
     if(choice&&!status?.smartsub?.available)throw Error('请先安装妙幕命令行，或关闭妙幕转写后导入字幕。');
@@ -149,10 +195,10 @@ function Studio(){
   const shownJobs=onlyActive?jobs.filter(j=>!['ready','complete','completed'].includes(j.status)):jobs;
   const modeFields=<ProductionOptions status={status?.smartsub} quick={quick} setQuick={setQuick} choice={choice} setChoice={setChoice} disabled={busy} local={tab==='local'} lite={lite}/>;
   const optionFields=<div className="input-options"><label>开始时间<input value={start} onChange={e=>setStart(e.target.value)} placeholder="0 或 01:20"/></label><label>结束时间<input value={end} onChange={e=>setEnd(e.target.value)} placeholder="留空到结尾"/></label><label>音轨索引<input inputMode="numeric" value={track} onChange={e=>setTrack(e.target.value)} placeholder="留空使用默认音轨"/></label>{!quick&&<label>生成内容<select value={renderMode} onChange={e=>setRenderMode(e.target.value)}><option value="auto">自动按时长选择</option><option value="page">先生成学习页</option><option value="video">学习页和视频</option></select></label>}<p>时间以原素材为准，可用秒数或 时:分:秒。{quick?'逐句精听仅生成离线学习页和字幕。':'长素材先生成学习页，之后可按片段导出。'}</p></div>;
-  return <div className="studio-shell"><header className="studio-top"><a className="studio-logo" href="/"><span>▶</span><div><b>英语精听工作室</b><small>ENGLISH IN CONTEXT</small></div></a><span className="studio-local">本机工作室　/　v0.7.0</span>{lite?<span>本地精听</span>:<button onClick={()=>setSettingsOpen(v=>!v)} aria-expanded={settingsOpen}>连接设置</button>}</header><main className="studio-body">
+  return <div className="studio-shell"><header className="studio-top"><a className="studio-logo" href="/"><span>▶</span><div><b>英语精听工作室</b><small>ENGLISH IN CONTEXT</small></div></a><span className="studio-local">本机工作室　/　v0.8.0</span>{lite?<span>本地精听</span>:<button onClick={()=>setSettingsOpen(v=>!v)} aria-expanded={settingsOpen}>连接设置</button>}</header><main className="studio-body">
     <section className="desk-banner">
-      <div><small>LISTENING STUDIO　/　07</small><h1>把一段原声，听到懂。</h1>
-        <p>{lite?'导入音视频和字幕，或让妙幕在本机转写。随时重听，练习听写，集中复习错句。':'选一段视频或播客，逐句听写。想弄清用词和句型时，再做一份精读课。'}</p>
+      <div><small>LISTENING STUDIO　/　08</small><h1>把一段原声，听到懂。</h1>
+        <p>{lite?'导入音视频和字幕，或让妙幕在本机转写。随时重听，练习听写，集中复习错句。':'用自己的视频或播客练听写、复习错词，也能制成讲义和逐词教学视频。'}</p>
         <a href="/demo/study.html?practice=1">▶　试听 18 秒原创示例</a></div>
       <div className="signal-art" aria-hidden="true">
         <div><b>01</b>　Listen carefully.</div>
@@ -162,13 +208,14 @@ function Studio(){
         })}<path d="M260 1V81" stroke="#ffe4a0" strokeWidth="1.8"/></svg>
         <div>00:00 <span>00:11 / 00:18</span></div></div>
     </section>
+    <ProgressDesk episodes={episodes}/>
     {settingsOpen&&<section className="studio-panel settings"><div className="panel-title"><h2>连接模型服务</h2><button onClick={()=>setSettingsOpen(false)}>收起</button></div><p>教学文本会发送至你配置的模型服务。媒体识别在本机执行。</p><form onSubmit={e=>{e.preventDefault();void saveSettings(false);}} onChangeCapture={()=>{dirty.current=true;}}><div className="settings-grid"><label>服务地址<input disabled={settingsBusy} spellCheck={false} value={settings.base_url} onChange={e=>setSettings({...settings,base_url:e.target.value})} placeholder="OpenAI 兼容接口地址"/></label><label>模型名称<input disabled={settingsBusy} spellCheck={false} value={settings.model} onChange={e=>setSettings({...settings,model:e.target.value})} placeholder="由你的服务提供"/></label><label>API 密钥<input disabled={settingsBusy} type="password" autoComplete="new-password" value={settings.api_key} onChange={e=>setSettings({...settings,api_key:e.target.value})} placeholder={status?.api_key_configured?'已保存；留空保持现有密钥':'输入密钥，仅保存在本机'}/></label></div><div className="settings-buttons"><span role="status">{settingsMessage||(status?.api_key_configured?'模型接口已配置':'首次使用请先配置连接')}</span><button disabled={settingsBusy} type="button" onClick={()=>void saveSettings(true)}>验证并保存</button><button disabled={settingsBusy} className="primary">保存</button></div></form></section>}
     {error&&<div className="notice error" role="alert">{error}<button onClick={()=>setError('')} aria-label="关闭错误">×</button></div>}{note&&<div className="notice" role="status">{note}</div>}
     {!lite&&<details id="creator-workspace" className="creator-disclosure" open={creatorOpen} onToggle={e=>setCreatorOpen(e.currentTarget.open)}><summary>资源订阅与 B站投稿 <span>自动获取 · 精听制作 · 投稿队列</span></summary>{creatorOpen&&<CreatorStudio episodes={episodes.filter(e=>e.mode!=='listening')}/>}</details>}<div className="studio-workspace"><div><section className="studio-panel create"><div className="panel-title"><div><small>01 · ADD YOUR MATERIAL</small><h2>添加学习素材</h2></div><span className={`connection-dot ${status?.api_key_configured?'configured':''}`}>{quick?'本地精听':status?.api_key_configured?'模型已配置':'请配置教学模型'}</span></div>{!lite&&<div className="input-tabs"><button disabled={busy} aria-pressed={tab==='local'} onClick={()=>setTab('local')}>本地视频 / 音频</button><button disabled={busy} aria-pressed={tab==='links'} onClick={()=>setTab('links')}>粘贴链接</button></div>}{modeFields}
       {!lite&&tab==='links'?<form onSubmit={createLinks}><label>素材链接<textarea value={urls} onChange={e=>{setUrls(e.target.value);setInspections([]);}} rows={4} placeholder="粘贴视频、播客或节目页面链接，每行一个。"/></label><div className="form-hint">支持来源由本机下载器决定。可先预检链接、时长和合集，再选择处理内容。</div><button type="button" disabled={busy} onClick={()=>void inspect()}>预检链接与合集</button>{inspections.map((r,i)=><div className="inspection" key={i}>{r.error?<p className="job-error">{r.input}<br/>{r.error}</p>:<><strong>{r.info?.title||r.input}</strong><small>{r.info?.source_kind||'链接素材'}{r.info?.duration_s?` · ${formatClock(r.info.duration_s)}`:''}</small>{r.info?.entries?.length?<div className="playlist-entries">{r.info.entries.map((entry,n)=>{const url=entry.source_url||entry.url||entry.webpage_url||'';return <label key={entry.id||n}><input type="checkbox" checked={selectedUrls.includes(url)} onChange={e=>setSelectedUrls(old=>e.target.checked?[...old,url]:old.filter(x=>x!==url))}/>{entry.title||url}</label>;})}</div>:<label><input type="checkbox" checked={selectedUrls.includes(r.input)} onChange={e=>setSelectedUrls(old=>e.target.checked?[...old,r.input]:old.filter(x=>x!==r.input))}/>处理此素材</label>}</>}</div>)}<details className="advanced"><summary>裁剪、音轨和输出选项</summary>{optionFields}</details><button className="primary submit" disabled={busy}>{busy?'正在处理请求…':'添加到制作队列 →'}</button></form>:<form onSubmit={importLocal}><label className="upload-zone"><input type="file" multiple accept="video/*,audio/*,.mkv,.mov,.mp4,.webm,.mp3,.m4a,.wav,.flac,.ogg" disabled={busy} onChange={e=>setMedia(Array.from(e.target.files||[]))}/><span>＋</span><b>选择一个或多个视频 / 音频</b><small>每次仅传输 8 MiB，网络中断后重新选择同一文件可续传。</small></label>{media.length>0&&<ul className="file-list">{media.map((f,i)=><li key={i}><b>{f.name}</b><span>{(f.size/1048576).toFixed(1)} MiB</span></li>)}</ul>}<div className="local-fields"><label>标题（选填）<input value={title} onChange={e=>setTitle(e.target.value)} placeholder="默认使用素材文件名"/></label>{!choice&&<label>{quick?"时间字幕（必选）":"参考字幕 / 文稿（选填）"}<input type="file" multiple accept={quick?".srt,.vtt,.ass,.ssa":".srt,.vtt,.ass,.ssa,.txt,.pdf"} disabled={busy} onChange={e=>setSubtitles(Array.from(e.target.files||[]))}/><small>支持英中双语。批量按同名或 .en 后缀匹配，避免不同素材套用同一份字幕。</small></label>}</div><details className="advanced"><summary>裁剪、音轨和输出选项</summary>{optionFields}</details>{uploadProgress&&<p className="upload-progress" role="status">{uploadProgress}</p>}<button className="primary submit" disabled={busy}>{busy?'正在上传并提交…':quick?'生成逐句精听页 →':`生成学习包${media.length>1?`（${media.length} 份）`:''} →`}</button></form>}
     {pendingUploads.map(item=><AudioTrackPicker key={item.upload_id} item={item} onSelect={selected=>setPendingUploads(old=>old.map(p=>p.upload_id===item.upload_id?{...p,selected}:p))} onStart={()=>startPending(item)} onDismiss={()=>setPendingUploads(old=>old.filter(p=>p.upload_id!==item.upload_id))}/>)}
     </section><section className="studio-panel job-panel"><div className="panel-title"><div><small>02 · PRODUCTION QUEUE</small><h2>制作与待检查</h2></div><button className="queue-filter" aria-pressed={onlyActive} onClick={()=>setOnlyActive(!onlyActive)}>{onlyActive?'显示全部':'仅看未完成'} · {shownJobs.length}</button></div>{shownJobs.length?shownJobs.map(job=><JobRow job={job} key={job.id} action={action} lite={lite}/>):<div className="empty"><b>{onlyActive?'当前没有未完成的任务':'队列现在是空的'}</b><p>添加素材后，可在这里暂停、继续、检查异常或导出视频。</p></div>}</section></div>
-    <aside className="studio-sidebar"><section className="studio-panel library"><div className="panel-title"><div><small>YOUR LIBRARY</small><h2>我的学习集</h2></div><span>{episodes.length}</span></div>{episodes.length>0&&<input type="search" placeholder="搜索标题或来源" aria-label="搜索学习集" value={filter} onChange={e=>setFilter(e.target.value)}/>}{shownEpisodes.length?shownEpisodes.map(item=><a className="library-item" href={`/?episode=${encodeURIComponent(item.id)}`} key={item.id}><div><b>{item.title_zh||item.title}</b><small>{item.source?.name||'学习素材'} · {formatClock(item.duration_s)}</small></div><span>↗</span></a>):<div className="empty"><p>{filter?'未找到匹配课程。':'制作完成的课程会出现在这里。也可以先打开上方示例，试试逐句听写。'}</p></div>}</section><section className="studio-panel workflow"><small>LISTEN &amp; REPEAT</small><h2>练习一小段</h2><ol><li><b>先不看字幕</b><p>播放一句，写下听见的词。用 Ctrl + Enter 重听。</p></li><li><b>核对漏听的词</b><p>按 Enter 核对，再用 0.75 倍速循环。字幕也可能有误，请以原声为准。</p></li><li><b>回到错句</b><p>切换到错句复习，完全写对的句子会自动移出。</p></li></ol></section></aside></div>
+    <aside className="studio-sidebar"><section className="studio-panel library"><div className="panel-title"><div><small>YOUR LIBRARY</small><h2>我的学习集</h2></div><span>{episodes.length}</span></div>{episodes.length>0&&<input type="search" placeholder="搜索标题或来源" aria-label="搜索学习集" value={filter} onChange={e=>setFilter(e.target.value)}/>}{shownEpisodes.length?shownEpisodes.map(item=><a className="library-item" href={`/?episode=${encodeURIComponent(item.id)}`} key={item.id}><div><b>{item.title_zh||item.title}</b><small>{item.source?.name||'学习素材'} · {formatClock(item.duration_s)}</small></div><span>↗</span></a>):<div className="empty"><p>{filter?'未找到匹配课程。':'制作完成的课程会出现在这里。也可以先打开上方示例，试试逐句听写。'}</p></div>}</section>{!lite&&<VideoDesk courses={episodes.filter(e=>e.mode!=='listening')} refresh={refresh}/>}<section className="studio-panel workflow"><small>LISTEN &amp; REPEAT</small><h2>练习一小段</h2><ol><li><b>先不看字幕</b><p>播放一句，写下听见的词。用 Ctrl + Enter 重听。</p></li><li><b>核对漏听的词</b><p>按 Enter 核对，再用 0.75 倍速循环。字幕也可能有误，请以原声为准。</p></li><li><b>回到错句</b><p>切换到错句复习，完全写对的句子会自动移出。</p></li></ol></section></aside></div>
     <footer className="studio-footer"><span>英语精听工作室 · 本地个人学习</span><span>{lite?'轻量版 · 仅处理本地素材':'投稿默认关闭 · 可按来源开启自动制作与发布'}</span></footer></main></div>;
 }
 createRoot(document.getElementById('root')!).render(<Studio/>);

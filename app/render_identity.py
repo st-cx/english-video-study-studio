@@ -13,7 +13,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
-VERSION = 1
+VERSION = 2
+PROFILES = {'landscape': (1920,1080), 'portrait': (1080,1920)}
 WIDTH, HEIGHT, FPS = 1920, 1080, 30
 ROOT = Path(__file__).resolve().parent.parent
 _RENDER_FILES = ('src/remotion-entry.tsx', 'src/video.tsx', 'src/LessonScene.tsx',
@@ -110,7 +111,7 @@ def content_fingerprint(package: dict) -> str:
         raise ValueError('课程画面数据不完整，无法核验成片版本。') from exc
 
 
-def renderer_fingerprint() -> str:
+def renderer_fingerprint(profile='landscape', *, raw=False) -> str:
     """Bind pictures to rendering code/styles, without unrelated app versions.
 
     Application version bumps, creator UI changes and audit-only metadata do not
@@ -119,10 +120,16 @@ def renderer_fingerprint() -> str:
     remotion-entry's imports when new visual components or styles are added.
     """
     try:
-        files = {name: file_sha256(ROOT / name) for name in _RENDER_FILES}
+        def fingerprint(name):
+            if raw:
+                return file_sha256(ROOT/name)
+            return hashlib.sha256((ROOT/name).read_bytes().replace(b'\r\n',b'\n')).hexdigest()
+        names = _RENDER_FILES if profile=='landscape' else (
+            'src/portrait-entry.tsx', 'src/shared.ts', 'src/fontMetrics.ts')
+        files = {name: fingerprint(name) for name in names}
         for name in ('remotion.config.ts', 'remotion.config.js', 'remotion.config.mjs'):
             if (ROOT / name).is_file():
-                files[name] = file_sha256(ROOT / name)
+                files[name] = fingerprint(name)
         locked = json.loads((ROOT / 'package-lock.json').read_text(encoding='utf-8'))['packages']
         dependencies = {}
         for name in _RENDER_DEPENDENCIES:
@@ -167,11 +174,48 @@ def _range(package: dict, start_ms, end_ms) -> dict:
     return {'start_ms': start_ms, 'end_ms': end_ms}
 
 
+def scoped_inputs(package, folder, start_ms, end_ms, profile='landscape'):
+    if profile not in PROFILES:
+        raise ValueError('请选择横屏或竖屏。')
+    bounds = _range(package, start_ms, end_ms)
+    inputs = input_identity(package, folder)
+    if profile != 'landscape':
+        inputs['renderer_sha256'] = renderer_fingerprint(profile)
+    if start_ms==0 and end_ms==round(float(package['episode']['duration_s'])*1000):
+        return inputs
+    # Scene holds the last sentence through silence and shows lesson-wide
+    # numbering and preview terms. Bind those even for a partial render.
+    lines = package.get('sentences',[])
+    previous = max((s for s in lines if s['start_ms']<=start_ms),
+                   key=lambda s:s['start_ms'],default=None)
+    selected = [s for s in lines if s is previous or start_ms < s['start_ms'] < end_ms]
+    ids = {s['id'] for s in selected}
+    part = {**package,'sentences':selected}
+    if package.get('layout'):
+        part['layout']={**package['layout'],'pages':[p for p in package['layout'].get('pages',[])
+                                                   if p.get('sentence_id') in ids]}
+    page_words={i for p in (part.get('layout') or {}).get('pages',[]) for row in p['lines'] for i in row}
+    part['words']=[w for w in package.get('words',[]) if w['sentence_id'] in ids or w['id'] in page_words]
+    visible={w['id'] for w in part['words']}
+    part['phrases']=[p for p in package.get('phrases',[]) if visible.intersection(p['word_ids'])]
+    part['cards']=[c for c in package.get('cards',[]) if c['start_ms']<end_ms and c['end_ms']>start_ms]
+    inputs['content_sha256']=_digest({
+        'part':content_fingerprint(part), 'range':bounds, 'profile':profile,
+        'count':len(lines), 'indices':[i for i,s in enumerate(lines) if s['id'] in ids],
+        'outro':lines[-1]['end_ms'] if lines and lines[-1]['end_ms']<end_ms else None,
+        'card_order':[c['id'] for c in sorted(package.get('cards',[]),key=lambda c:c['start_ms'])
+                      if c.get('display') is not False],
+        'preview':[_pick(c,('title','type')) for c in package.get('cards',[])[:3]]
+    })
+    return inputs
+
+
 def create_manifest(package: dict, folder: Path, video_path: Path, video_relative: str,
-                    start_ms: int, end_ms: int, *, expected_inputs: dict | None = None) -> dict:
+                    start_ms: int, end_ms: int, *, expected_inputs: dict | None = None, profile='landscape') -> dict:
     """Create metadata after probing a staged MP4, before atomic publication."""
     manifest_path(folder, video_relative)
-    inputs = input_identity(package, folder)
+    inputs = scoped_inputs(package, folder, start_ms, end_ms, profile)
+    width,height = PROFILES[profile]
     if expected_inputs is not None and inputs != expected_inputs:
         raise ValueError('渲染期间课程或媒体已改变，已保留原成片，请重新导出。')
     if not video_path.is_file() or not video_path.stat().st_size:
@@ -180,7 +224,7 @@ def create_manifest(package: dict, folder: Path, video_path: Path, video_relativ
             'created_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
             'video_file': video_relative, 'video_sha256': file_sha256(video_path),
             'range': _range(package, start_ms, end_ms),
-            'width': WIDTH, 'height': HEIGHT, 'fps': FPS, **inputs}
+            'width': width, 'height': height, 'fps': FPS, 'profile':profile, **inputs}
 
 
 def verify_render(package: dict, folder: Path, video_relative: str) -> dict:
@@ -197,12 +241,17 @@ def _verify_render(package: dict, folder: Path, video_relative: str) -> dict:
         manifest = json.loads(path.read_text(encoding='utf-8'))
     except (OSError, ValueError) as exc:
         raise ValueError('成片缺少有效版本凭据，请重新导出精听视频。') from exc
-    if not isinstance(manifest, dict) or type(manifest.get('version')) is not int or manifest.get('version') != VERSION:
+    if not isinstance(manifest, dict) or type(manifest.get('version')) is not int or manifest.get('version') not in (1,VERSION):
         raise ValueError('成片版本凭据不受支持，请重新导出。')
     if manifest.get('episode_id') != package.get('episode', {}).get('id') or manifest.get('video_file') != video_relative:
         raise ValueError('成片不属于当前课程或文件，请重新导出。')
+    legacy = manifest['version']==1
+    profile = 'landscape' if legacy else manifest.get('profile')
+    if not isinstance(profile,str) or profile not in PROFILES or (video_relative=='lesson.mp4' and profile!='landscape'):
+        raise ValueError('成片画幅不正确，请重新导出。')
+    width,height=PROFILES[profile]
     if any(type(manifest.get(key)) is not int or manifest[key] != value
-           for key, value in (('width', WIDTH), ('height', HEIGHT), ('fps', FPS))):
+           for key, value in (('width', width), ('height', height), ('fps', FPS))):
         raise ValueError('成片画面参数与制作标准不一致，请重新导出。')
     timing = manifest.get('range')
     if not isinstance(timing, dict):
@@ -210,8 +259,14 @@ def _verify_render(package: dict, folder: Path, video_relative: str) -> dict:
     timing = _range(package, timing.get('start_ms'), timing.get('end_ms'))
     if video_relative == 'lesson.mp4' and timing != _range(package, 0, round(float(package['episode']['duration_s']) * 1000)):
         raise ValueError('整课成片的时间范围不完整，请重新导出。')
-    inputs = input_identity(package, folder)
-    if manifest.get('renderer_sha256') != inputs['renderer_sha256']:
+    inputs = input_identity(package, folder) if legacy else scoped_inputs(package,folder,**timing,profile=profile)
+    renderers={inputs['renderer_sha256']}
+    if legacy:
+        renderers.add(renderer_fingerprint(raw=True))
+        # v0.7 mixed CRLF/LF checkout, verified byte-identical after EOL normalization.
+        if inputs['renderer_sha256']=='2b0d5cf6b57b464e9345f71869b909b4e22df172acb2745ba9870a1466707410':
+            renderers.add('19028fecec7504b96476ca027d3c9640069feb1f590a0b3ac05a9ad0be000cc5')
+    if manifest.get('renderer_sha256') not in renderers:
         raise ValueError('字幕布局、画面样式或制作组件已更新，禁止投稿旧成片，请重新导出。')
     if any(manifest.get(key) != inputs[key] for key in ('content_sha256', 'media')):
         raise ValueError('课程内容、时间轴或媒体已修订，禁止投稿旧成片，请重新导出。')

@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("英语精听工作室 · 完整版安装向导")]
-[assembly: System.Reflection.AssemblyVersion("0.7.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.8.0.0")]
 
 internal sealed class Setup : Form
 {
@@ -19,7 +19,7 @@ internal sealed class Setup : Form
     readonly ProgressBar progress = new ProgressBar();
     string installed;
     bool working;
-    const string Folder = "EnglishStudio-0.7.0";
+    const string Folder = "EnglishStudio-0.8.0";
 
     Label AddLine(string text, int y, int size, int height) {
         var label=new Label { Left=30, Top=y, Width=600, Height=height, Text=text,
@@ -35,7 +35,7 @@ internal sealed class Setup : Form
         MaximizeBox=false; StartPosition=FormStartPosition.CenterScreen;
         BackColor=Color.FromArgb(247,250,249);
         AddLine("英语精听工作室　完整版",24,19,44);
-        AddLine("Windows x64    /    0.7.0     ·     本地安装，程序不修改系统 PATH",73,10,30);
+        AddLine("Windows x64    /    0.8.0     ·     本地安装，程序不修改系统 PATH",73,10,30);
         AddLine("内含妙幕、逐词识别模型和视频制作工具。建议预留 6 GB 可用空间。\n精读讲解需要自行配置模型服务，平台投稿需要账号授权。",115,10,59);
         AddLine("安装到以下位置的新子目录  "+Folder,181,10,30);
         parent.SetBounds(30,217,488,36);
@@ -58,7 +58,7 @@ internal sealed class Setup : Form
     static void MakeLink(string dir) {
         string desktop=Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
         string name=Path.Combine(desktop,"英语精听工作室.lnk");
-        if(File.Exists(name)) name=Path.Combine(desktop,"英语精听工作室 0.7.0.lnk");
+        if(File.Exists(name)) name=Path.Combine(desktop,"英语精听工作室 0.8.0.lnk");
         if(File.Exists(name)) return;
         dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
         dynamic link=shell.CreateShortcut(name);

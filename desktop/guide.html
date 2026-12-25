@@ -9,10 +9,10 @@ nav{display:flex;gap:12px;flex-wrap:wrap}nav a{background:#a9ead1;color:#123e35;
 a{color:#056455}li{padding:3px}code,kbd{background:#edf4f2;border-radius:5px;padding:2px 6px;overflow-wrap:anywhere}em{font-style:normal;color:#146553;font-weight:600}
 @media(max-width:560px){header,section{padding:20px}main{padding:0 10px}h1{font-size:25px}}
 </style></head><body><main>
-<header><small>ENGLISH IN CONTEXT　/　WINDOWS x64</small><h1>英语精听工作室</h1><p>从一段真实原声开始，先听写，再精读。</p>
+<header><small>ENGLISH IN CONTEXT　/　v0.8.0　/　WINDOWS x64</small><h1>英语精听工作室</h1><p>从一段真实原声开始，先听写，再精读。</p>
 <nav><a href="#first">安装与首次使用</a><a href="#practice">做第一份练习</a><a href="#advanced">配置完整功能</a><a href="#data">备份与排错</a></nav></header>
 <section id="first"><h2>选择适合你的版本</h2>
-<p><b>完整版</b>　运行安装程序，选择一个空目录，例如 <code>D:\EnglishStudio</code>。等待文件校验完成，从桌面快捷方式启动。内置 Small 逐词识别模型，适合经常制作课程。</p>
+<p><b>完整版</b>　运行安装程序，选择安装位置，向导会新建版本子目录。例如 <code>D:\EnglishStudio</code>。等待文件校验完成，从桌面快捷方式启动。内置 Small 逐词识别模型，适合经常制作课程。</p>
 <p><b>便携版</b>　先完整解压到本机可写的短路径，双击 <code>EnglishStudio.exe</code>。不要直接从压缩包启动。使用较小的 Tiny 逐词识别模型，所有工作室文件保留在解压目录。</p>
 <p>两个 Windows 包都带有妙幕、英语转写模型、Python、Node 与媒体工具。普通学习无需安装开发环境。建议 Windows 10/11 x64，预留至少 6 GB，尽量使用短路径。请使用 .NET Framework 4.8 或更新版本。桌面视图需要 <a href="https://developer.microsoft.com/microsoft-edge/webview2/">Microsoft Edge WebView2 Runtime</a>。无法加载时可选择「网页学习」或从程序目录单独运行 <code>网页学习.cmd</code>。视频渲染需要系统 Edge 或 Chrome。若全新的系统提示缺少 MSVCP140 或 VCRUNTIME140，请从微软安装 <a href="https://aka.ms/vs/17/release/vc_redist.x64.exe">Visual C++ x64 运行库</a>。</p>
 </section>
@@ -20,15 +20,21 @@ a{color:#056455}li{padding:3px}code,kbd{background:#edf4f2;border-radius:5px;pad
 <ol><li>打开程序，点击 <b>试听 18 秒原创示例</b>。也可以选「逐句精听」，保留「使用妙幕 SmartSub 本地转写」，选一份音视频，点击生成。初次启动妙幕后端可能需要一点时间。</li>
 <li>已有字幕时关闭妙幕，选择音视频和英文或双语 SRT、VTT、ASS。批量导入推荐 <code>lesson.mp4</code> 配 <code>lesson.en.srt</code>。双语字幕请把英文、中文放在同一个时间段的不同行。</li>
 <li>在任务区打开学习页，点击播放本句，输入英文。<kbd>Ctrl + Enter</kbd> 重听，<kbd>Enter</kbd> 核对。匹配度按词编辑距离计算，自动忽略大小写与标点差异。机器字幕可能听错，请结合原声判断。</li>
-<li>错句会保留到下一次写对。需要看文本时关闭盲听。顶栏「网页学习」可用浏览器继续学习，使用时保持桌面程序运行。</li></ol></section>
+<li>错句会保留到下一次写对。看过提示或刚核对过的句子会记为辅助练习。顶栏「网页学习」可用浏览器继续学习，使用时保持桌面程序运行。</li></ol></section>
+<section><h2>从错词到复习</h2>
+<p>核对后先慢听核实是漏听、拼写、生词还是字幕问题，再点选你确认的错因。文字线索只用于提示。按「换一句练」可查找带同一个词的其他原声。跟读录音需麦克风授权，切句即丢弃。</p>
+<p>首页「我的听力档案」显示到期复习、过去七天的练习次数和换句结果。写错后 10 分钟重听，通过后延长间隔。看过提示或立即重做只算辅助练习，满 7 天后另记第一次无提示复测。</p>
+<p>选择「校对字幕」后，可在词间点击并拆句、试听前后段、按播放位置校准、合并下句或导出修改后的 SRT。练习副本独立保存。如需将修订用于制课，请重新导入相同音视频片段与导出的字幕。</p>
+<p>「制作课堂讲义」提供通用、四六级、考研和雅思方向。分别下载学生挖空页与教师参考页，打开后按 Ctrl + P 打印。试题为本机自编练习。</p></section>
 <section id="advanced"><h2>配置精读、导出与发布</h2>
 <p><em>连接教学模型</em>　在「连接设置」填入服务地址、模型名和密钥，点「验证并保存」。只接受 DeepSeek 官方地址 <code>https://api.deepseek.com</code> 或本机兼容 OpenAI Chat Completions 的 HTTP 网关，例如 <code>http://127.0.0.1:8000/v1</code>。端口和模型名按实际服务填写，无需附加 <code>/chat/completions</code>。验证和生成可能计费。逐句精听无需这个步骤。教学会向该服务发送标题、英文稿和上下文，语音识别在本机执行。</p>
 <p><em>精读制课</em>　在已完成的精听任务点「继续制作精读课」，或直接选「精读制课」。选择「先生成学习页」可提前开始学习。逐词识别独立检查原声，发现差异请回听确认。制作视频时可以限定开始和结束时间，留空导出整课。</p>
+<p><em>校对与更新成片</em>　从工作室学习集进入精读课，在播放器下方校对当前句译文。预览修订影响后确认，新的离线页、字幕和笔记会一起保存。已有讲义需重新下载。首页「成片检查与分段导出」可检查所有横屏整课，并按需选择 16∶9 或 9∶16 单独导出。旧视频缺凭据时要重新渲染，重要成片请先备份。</p>
 <p><em>妙幕模型</em>　默认 <code>builtin / tiny-q5_1</code> 可离线使用。点击「检测连接」查看已安装模型。若要用自行配置的妙幕，请将环境变量 <code>SMARTSUB_CLI</code> 指向其 <code>resources\automation\smartsub.cmd</code>，必要时同时指定 <code>SMARTSUB_DATA_DIR</code>，重新启动工作室。其他引擎和模型需在妙幕中先安装。</p>
 <p><em>资源与投稿</em>　链接获取需要网络及来源许可。B 站需在投稿区扫码授权、核对来源和权利，再按提示提交。也可导出投稿包后去官网操作。不要重复提交回执不明的稿件。程序不会代你取得第三方服务权限。</p></section>
 <section id="data"><h2>数据、备份和常见问题</h2>
 <p>点「课程目录」查看每课的 <code>study.html</code>。整份课程目录复制后可离线学习。工作室的 <code>work</code> 存放模型、任务、浏览器档案与个人设置，<code>outputs</code> 保存生成的课程。升级或移动前关闭程序，备份这两个目录。不要公开上传它们。便携版换电脑时需重新输入密钥和授权账号。</p>
-<p>桌面版、普通浏览器和直接打开的离线页各自保存学习进度，清除浏览数据可能使进度丢失。原有课程可以整份复制到新程序的 <code>outputs</code>，重开后从学习集进入。已在使用旧工作室时，优先保留原目录。</p>
+<p>同一工作室桌面与「网页学习」共用听写档案和从学习集保存的分句副本。离线页、不同安装目录和轻量网页档案独立，可用「导出学习记录」与「合并记录」搬迁。记录不含音视频、校对副本与录音。旧版浏览器中的收藏与进度不会自动变成新版历史，清除前请先导出。原有课程可以整份复制到新程序的 <code>outputs</code>，重开后从学习集进入。已在使用旧工作室时，优先保留原目录。</p>
 <p>遇到错误先检查磁盘空间、路径是否过长、音轨是否为英语，以及妙幕「检测连接」的结果。教学连接失败时检查地址是否支持 Chat Completions。待检查章节须先确认才可导出。</p>
 <p>安装版要移除时退出程序，先备份课程与设置，再移除专用程序文件夹及桌面快捷方式。请勿删除存放其他资料的上级目录。</p>
 <p><a href="https://github.com/st-cx/english-video-study-studio">项目源码</a>　<a href="https://github.com/buxuku/SmartSub">SmartSub</a>　<a href="../THIRD_PARTY.md">第三方说明</a></p></section></main></body></html>

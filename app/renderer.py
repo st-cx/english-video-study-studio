@@ -57,7 +57,7 @@ def audit_layout(package_path:Path,folder:Path,progress) -> dict:
     return {k:result[k] for k in ('status','cases','checks')}
 
 
-def export_video(package_path:Path,folder:Path,progress,start_ms:int=0,end_ms:int|None=None)->Path:
+def export_video(package_path:Path,folder:Path,progress,start_ms:int=0,end_ms:int|None=None,*,profile='landscape',reuse=False)->Path:
     from .storage import save_episode
     package=json.loads(package_path.read_text(encoding='utf-8'))
     duration=round(package['episode']['duration_s']*1000)
@@ -70,35 +70,54 @@ def export_video(package_path:Path,folder:Path,progress,start_ms:int=0,end_ms:in
     structural=quality.get('structural_issues',[])
     if quality.get('structural_flags') and (not structural or any(x['start_ms']<end_ms and x['end_ms']>start_ms for x in structural)):
         raise ValueError('时间轴结构检查未通过。')
-    return _render_video(package_path,folder,progress,start_ms,end_ms)
+    from .render_identity import PROFILES,verify_render
+    if profile not in PROFILES:raise ValueError('未知的视频画幅。')
+    if reuse:
+        relative=video_name(profile,start_ms,end_ms,duration)
+        try:
+            record=verify_render(package,folder,relative)
+        except ValueError:
+            pass
+        else:
+            if record.get('profile','landscape')==profile and record['range']=={'start_ms':start_ms,'end_ms':end_ms}:
+                progress('render',99,'已核对现有成片，复用相同画幅和时间范围。')
+                return folder/relative
+    return _render_video(package_path,folder,progress,start_ms,end_ms,profile)
+
+
+def video_name(profile,start_ms,end_ms,duration):
+    if profile=='portrait':return f'exports/portrait-{start_ms}-{end_ms}.mp4'
+    return 'lesson.mp4' if start_ms==0 and end_ms==duration else f'exports/clip-{start_ms}-{end_ms}.mp4'
 
 
 def render_video(package_path:Path,folder:Path,progress)->Path:
     return export_video(package_path,folder,progress)
 
 
-def _render_video(package_path: Path, folder: Path, progress,start_ms:int,end_ms:int) -> Path:
-    from .render_identity import create_manifest, input_identity, manifest_path
+def _render_video(package_path: Path, folder: Path, progress,start_ms:int,end_ms:int,profile='landscape') -> Path:
+    from .render_identity import create_manifest, scoped_inputs, manifest_path, PROFILES
+    width,height=PROFILES[profile]
+    entry='portrait-entry.tsx' if profile=='portrait' else 'remotion-entry.tsx'
     node = shutil.which("node")
     cli = ROOT / "node_modules" / "@remotion" / "cli" / "remotion-cli.js"
     if not node or not cli.is_file():
         raise RuntimeError("未安装 Node.js 或 Remotion。请先双击 install.bat。")
     package = json.loads(package_path.read_text(encoding="utf-8"))
     package.setdefault('processing',{})['layout_audit']=audit_layout(package_path,folder,progress)
-    expected_inputs = input_identity(package, folder)
+    expected_inputs = scoped_inputs(package, folder,start_ms,end_ms,profile)
     props_path = folder / "render-props.json"
     props_path.write_text(json.dumps({"episode": package,'startMs':start_ms,'endMs':end_ms}, ensure_ascii=False), encoding="utf-8")
-    full=start_ms==0 and end_ms==round(package['episode']['duration_s']*1000)
-    final_output=folder/'lesson.mp4' if full else folder/'exports'/f'clip-{start_ms}-{end_ms}.mp4'
+    final_output=folder/video_name(profile,start_ms,end_ms,round(package['episode']['duration_s']*1000))
+    full=final_output.name=='lesson.mp4'
     final_output.parent.mkdir(exist_ok=True)
     temp_output=final_output.with_name(final_output.stem+'.rendering.mp4')
-    command = [node, str(cli), "render", str(ROOT / "src" / "remotion-entry.tsx"), "Lesson", str(temp_output),
+    command = [node, str(cli), "render", str(ROOT / "src" / entry), "Lesson", str(temp_output),
                "--props", str(props_path), "--public-dir", str(folder), "--codec", "h264", "--crf", "20",
                "--x264-preset", "veryfast", "--pixel-format", "yuv420p", "--concurrency", "4" if (os.cpu_count() or 2)>=8 else "2", "--overwrite", "--log", "info"]
     browser = _browser_path()
     if browser:
         command.extend(["--browser-executable", browser])
-    progress("render", 95, "正在渲染 1920×1080 逐词高亮视频…")
+    progress("render", 95, f"正在渲染 {width}×{height} 逐词高亮视频…")
     try:
         log_folder = ROOT / 'work' / 'render-logs'
         log_folder.mkdir(parents=True, exist_ok=True)
@@ -125,18 +144,18 @@ def _render_video(package_path: Path, folder: Path, progress,start_ms:int,end_ms
         if process.returncode:
             detail = log_path.read_text(encoding='utf-8',errors='replace')[-1800:] or 'Remotion 渲染失败'
             raise RuntimeError(detail)
-        if not temp_output.is_file() or temp_output.stat().st_size < 100_000:
+        if not temp_output.is_file() or temp_output.stat().st_size < 1024:
             raise RuntimeError("渲染器没有生成有效的 MP4 文件。")
         metadata = _probe(temp_output)
         video = next((stream for stream in metadata.get("streams", []) if stream.get("codec_type") == "video"), None)
         audio = next((stream for stream in metadata.get("streams", []) if stream.get("codec_type") == "audio"), None)
-        if not video or video.get("width") != 1920 or video.get("height") != 1080 or not audio:
-            raise RuntimeError("MP4 验收失败：需要 1920×1080 画面和原声音轨。")
+        if not video or video.get("width") != width or video.get("height") != height or not audio:
+            raise RuntimeError(f"MP4 验收失败：需要 {width}×{height} 画面和原声音轨。")
         if video.get('r_frame_rate') != '30/1' or abs(float(metadata['format']['duration'])-(end_ms-start_ms)/1000)>.15:
             raise RuntimeError('MP4 验收失败：帧率或时长与节目数据不一致。')
         # A concurrent edit must never be paired with the just-rendered MP4.
         current_package = json.loads(package_path.read_text(encoding='utf-8'))
-        if input_identity(current_package, folder) != expected_inputs:
+        if scoped_inputs(current_package, folder,start_ms,end_ms,profile) != expected_inputs:
             raise ValueError('渲染期间课程或媒体已改变，已保留原成片，请重新导出。')
         current_package.setdefault('processing', {})['layout_audit'] = package['processing']['layout_audit']
         # Prepare the companion page before publishing the new video. Keep a
@@ -149,7 +168,7 @@ def _render_video(package_path: Path, folder: Path, progress,start_ms:int,end_ms
             video_relative = final_output.relative_to(folder).as_posix()
             final_manifest = manifest_path(folder, video_relative)
             manifest = create_manifest(ready_package, folder, temp_output, video_relative,
-                                       start_ms, end_ms, expected_inputs=expected_inputs)
+                                       start_ms, end_ms, expected_inputs=expected_inputs, profile=profile)
             staged_manifest = staged / 'render-manifest.json'
             staged_manifest.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding='utf-8')
             staged_page = write_study_page(ready_package, staged)

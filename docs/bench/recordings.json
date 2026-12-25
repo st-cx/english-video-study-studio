@@ -1,0 +1,699 @@
+[
+  {
+    "reference": [
+      "When you hear the bell, close your book.",
+      "Write down the last two words."
+    ],
+    "duration_ms": 6209,
+    "cues": [
+      {
+        "text": "When you hear the bell,",
+        "start_ms": 130,
+        "end_ms": 1950
+      },
+      {
+        "text": "close your book.",
+        "start_ms": 1950,
+        "end_ms": 2860
+      },
+      {
+        "text": "Write down the last two words.",
+        "start_ms": 3560,
+        "end_ms": 5360
+      }
+    ],
+    "words": []
+  },
+  {
+    "reference": [
+      "Please do not turn off the light.",
+      "I have not finished my work yet."
+    ],
+    "duration_ms": 5224,
+    "cues": [
+      {
+        "text": "Please do not turn off the light. I",
+        "start_ms": 170,
+        "end_ms": 2500
+      },
+      {
+        "text": "have not finished my work yet.",
+        "start_ms": 2680,
+        "end_ms": 4230
+      }
+    ],
+    "words": [
+      {
+        "text": "Please",
+        "start_ms": 140,
+        "end_ms": 380
+      },
+      {
+        "text": "do",
+        "start_ms": 380,
+        "end_ms": 640
+      },
+      {
+        "text": "not",
+        "start_ms": 640,
+        "end_ms": 920
+      },
+      {
+        "text": "turn",
+        "start_ms": 920,
+        "end_ms": 1140
+      },
+      {
+        "text": "off",
+        "start_ms": 1140,
+        "end_ms": 1420
+      },
+      {
+        "text": "the",
+        "start_ms": 1420,
+        "end_ms": 1620
+      },
+      {
+        "text": "light.",
+        "start_ms": 1620,
+        "end_ms": 1740
+      },
+      {
+        "text": "I",
+        "start_ms": 2700,
+        "end_ms": 2840
+      },
+      {
+        "text": "have",
+        "start_ms": 2820,
+        "end_ms": 3040
+      },
+      {
+        "text": "not",
+        "start_ms": 3180,
+        "end_ms": 3280
+      },
+      {
+        "text": "finished",
+        "start_ms": 3280,
+        "end_ms": 3580
+      },
+      {
+        "text": "my",
+        "start_ms": 3580,
+        "end_ms": 3900
+      },
+      {
+        "text": "work",
+        "start_ms": 3900,
+        "end_ms": 4140
+      },
+      {
+        "text": "yet.",
+        "start_ms": 4140,
+        "end_ms": 4380
+      }
+    ]
+  },
+  {
+    "reference": [
+      "The early train leaves at seven fifteen.",
+      "Our platform is number nine."
+    ],
+    "duration_ms": 4849,
+    "cues": [
+      {
+        "text": "The early train leaves at 715. Our",
+        "start_ms": 110,
+        "end_ms": 2250
+      },
+      {
+        "text": "platform is number 9.",
+        "start_ms": 2740,
+        "end_ms": 4100
+      }
+    ],
+    "words": [
+      {
+        "text": "The",
+        "start_ms": 80,
+        "end_ms": 260
+      },
+      {
+        "text": "early",
+        "start_ms": 260,
+        "end_ms": 540
+      },
+      {
+        "text": "train",
+        "start_ms": 540,
+        "end_ms": 820
+      },
+      {
+        "text": "leaves",
+        "start_ms": 820,
+        "end_ms": 1040
+      },
+      {
+        "text": "at",
+        "start_ms": 1140,
+        "end_ms": 1240
+      },
+      {
+        "text": "715.",
+        "start_ms": 1240,
+        "end_ms": 1980
+      },
+      {
+        "text": "Our",
+        "start_ms": 2860,
+        "end_ms": 2940
+      },
+      {
+        "text": "platform",
+        "start_ms": 2960,
+        "end_ms": 3280
+      },
+      {
+        "text": "is",
+        "start_ms": 3280,
+        "end_ms": 3620
+      },
+      {
+        "text": "number",
+        "start_ms": 3620,
+        "end_ms": 3880
+      },
+      {
+        "text": "9.",
+        "start_ms": 3880,
+        "end_ms": 4180
+      }
+    ]
+  },
+  {
+    "reference": [
+      "Can I have a cup of tea?",
+      "Would you like some milk with that?"
+    ],
+    "duration_ms": 3579,
+    "cues": [
+      {
+        "text": "Can I have a cup of tea?",
+        "start_ms": 140,
+        "end_ms": 1640
+      },
+      {
+        "text": "Would you like some milk with that?",
+        "start_ms": 1760,
+        "end_ms": 2930
+      }
+    ],
+    "words": []
+  },
+  {
+    "reference": [
+      "If I had known about the rain, I would have taken a coat.",
+      "Now I need a towel."
+    ],
+    "duration_ms": 6449,
+    "cues": [
+      {
+        "text": "If I had known about the rain,",
+        "start_ms": 110,
+        "end_ms": 1990
+      },
+      {
+        "text": "I would have taken a coat. Now I need a",
+        "start_ms": 2070,
+        "end_ms": 5370
+      },
+      {
+        "text": "towel.",
+        "start_ms": 5370,
+        "end_ms": 5870
+      }
+    ],
+    "words": [
+      {
+        "text": "If",
+        "start_ms": 260,
+        "end_ms": 280
+      },
+      {
+        "text": "I",
+        "start_ms": 280,
+        "end_ms": 440
+      },
+      {
+        "text": "had",
+        "start_ms": 440,
+        "end_ms": 660
+      },
+      {
+        "text": "known",
+        "start_ms": 660,
+        "end_ms": 860
+      },
+      {
+        "text": "about",
+        "start_ms": 860,
+        "end_ms": 1240
+      },
+      {
+        "text": "the",
+        "start_ms": 1240,
+        "end_ms": 1480
+      },
+      {
+        "text": "rain,",
+        "start_ms": 1480,
+        "end_ms": 1760
+      },
+      {
+        "text": "I",
+        "start_ms": 2240,
+        "end_ms": 2360
+      },
+      {
+        "text": "would",
+        "start_ms": 2340,
+        "end_ms": 2540
+      },
+      {
+        "text": "have",
+        "start_ms": 2540,
+        "end_ms": 2740
+      },
+      {
+        "text": "taken",
+        "start_ms": 2740,
+        "end_ms": 3020
+      },
+      {
+        "text": "a",
+        "start_ms": 3020,
+        "end_ms": 3320
+      },
+      {
+        "text": "coat.",
+        "start_ms": 3320,
+        "end_ms": 3420
+      },
+      {
+        "text": "Now",
+        "start_ms": 4660,
+        "end_ms": 4740
+      },
+      {
+        "text": "I",
+        "start_ms": 4740,
+        "end_ms": 4960
+      },
+      {
+        "text": "need",
+        "start_ms": 4960,
+        "end_ms": 5180
+      },
+      {
+        "text": "a",
+        "start_ms": 5260,
+        "end_ms": 5400
+      },
+      {
+        "text": "towel.",
+        "start_ms": 5400,
+        "end_ms": 5600
+      }
+    ]
+  },
+  {
+    "reference": [
+      "Last year we studied rivers.",
+      "Today we will compare two mountain lakes."
+    ],
+    "duration_ms": 5544,
+    "cues": [
+      {
+        "text": "Last year we studied rivers.",
+        "start_ms": 110,
+        "end_ms": 2020
+      },
+      {
+        "text": "Today we will compare two mountain",
+        "start_ms": 2610,
+        "end_ms": 4450
+      },
+      {
+        "text": "lakes.",
+        "start_ms": 4450,
+        "end_ms": 5060
+      }
+    ],
+    "words": []
+  },
+  {
+    "reference": [
+      "Have you seen my red notebook?",
+      "I left it next to the window."
+    ],
+    "duration_ms": 4179,
+    "cues": [
+      {
+        "text": "Have you seen my red note book?",
+        "start_ms": 130,
+        "end_ms": 1490
+      },
+      {
+        "text": "I left it next to the window.",
+        "start_ms": 2190,
+        "end_ms": 3790
+      }
+    ],
+    "words": []
+  },
+  {
+    "reference": [
+      "The address is on Baker Street.",
+      "Ask for Helen when you arrive."
+    ],
+    "duration_ms": 3879,
+    "cues": [
+      {
+        "text": "The address is on Baker",
+        "start_ms": 100,
+        "end_ms": 1340
+      },
+      {
+        "text": "Street. Ask for Helen when you arrive.",
+        "start_ms": 2010,
+        "end_ms": 3570
+      }
+    ],
+    "words": [
+      {
+        "text": "The",
+        "start_ms": 200,
+        "end_ms": 220
+      },
+      {
+        "text": "address",
+        "start_ms": 220,
+        "end_ms": 500
+      },
+      {
+        "text": "is",
+        "start_ms": 500,
+        "end_ms": 740
+      },
+      {
+        "text": "on",
+        "start_ms": 740,
+        "end_ms": 820
+      },
+      {
+        "text": "Baker",
+        "start_ms": 820,
+        "end_ms": 1020
+      },
+      {
+        "text": "Street.",
+        "start_ms": 1020,
+        "end_ms": 1280
+      },
+      {
+        "text": "Ask",
+        "start_ms": 2280,
+        "end_ms": 2300
+      },
+      {
+        "text": "for",
+        "start_ms": 2360,
+        "end_ms": 2520
+      },
+      {
+        "text": "Helen",
+        "start_ms": 2520,
+        "end_ms": 2680
+      },
+      {
+        "text": "when",
+        "start_ms": 2680,
+        "end_ms": 2880
+      },
+      {
+        "text": "you",
+        "start_ms": 2880,
+        "end_ms": 2980
+      },
+      {
+        "text": "arrive.",
+        "start_ms": 2980,
+        "end_ms": 3220
+      }
+    ]
+  },
+  {
+    "reference": [
+      "Read the first paragraph carefully.",
+      "Underline each verb and circle the main idea."
+    ],
+    "duration_ms": 6499,
+    "cues": [
+      {
+        "text": "Read the first paragraph carefully.",
+        "start_ms": 120,
+        "end_ms": 2130
+      },
+      {
+        "text": "Underline each verb and circle the main",
+        "start_ms": 2970,
+        "end_ms": 5400
+      },
+      {
+        "text": "idea.",
+        "start_ms": 5640,
+        "end_ms": 5930
+      }
+    ],
+    "words": []
+  },
+  {
+    "reference": [
+      "He picked it up and put it away.",
+      "Then he went back to his desk."
+    ],
+    "duration_ms": 4829,
+    "cues": [
+      {
+        "text": "He picked it up and put it away.",
+        "start_ms": 160,
+        "end_ms": 1630
+      },
+      {
+        "text": "Then he went back to his desk.",
+        "start_ms": 2500,
+        "end_ms": 4060
+      }
+    ],
+    "words": []
+  },
+  {
+    "reference": [
+      "A quiet room helps me think.",
+      "A busy street makes it hard to concentrate."
+    ],
+    "duration_ms": 4989,
+    "cues": [
+      {
+        "text": "A quiet room helps me",
+        "start_ms": 90,
+        "end_ms": 1400
+      },
+      {
+        "text": "think. A busy street makes it hard to",
+        "start_ms": 2100,
+        "end_ms": 3430
+      },
+      {
+        "text": "concentrate.",
+        "start_ms": 3430,
+        "end_ms": 3560
+      }
+    ],
+    "words": [
+      {
+        "text": "A",
+        "start_ms": 180,
+        "end_ms": 280
+      },
+      {
+        "text": "quiet",
+        "start_ms": 280,
+        "end_ms": 500
+      },
+      {
+        "text": "room",
+        "start_ms": 500,
+        "end_ms": 760
+      },
+      {
+        "text": "helps",
+        "start_ms": 760,
+        "end_ms": 1020
+      },
+      {
+        "text": "me",
+        "start_ms": 1120,
+        "end_ms": 1220
+      },
+      {
+        "text": "think.",
+        "start_ms": 1220,
+        "end_ms": 1420
+      },
+      {
+        "text": "A",
+        "start_ms": 2340,
+        "end_ms": 2460
+      },
+      {
+        "text": "busy",
+        "start_ms": 2440,
+        "end_ms": 2640
+      },
+      {
+        "text": "street",
+        "start_ms": 2640,
+        "end_ms": 2940
+      },
+      {
+        "text": "makes",
+        "start_ms": 2940,
+        "end_ms": 3160
+      },
+      {
+        "text": "it",
+        "start_ms": 3240,
+        "end_ms": 3340
+      },
+      {
+        "text": "hard",
+        "start_ms": 3340,
+        "end_ms": 3520
+      },
+      {
+        "text": "to",
+        "start_ms": 3580,
+        "end_ms": 3680
+      },
+      {
+        "text": "concentrate.",
+        "start_ms": 3680,
+        "end_ms": 4240
+      }
+    ]
+  },
+  {
+    "reference": [
+      "First, save a copy of the file.",
+      "Next, change the title.",
+      "Finally, check your work."
+    ],
+    "duration_ms": 6774,
+    "cues": [
+      {
+        "text": "First, save a copy of the file.",
+        "start_ms": 170,
+        "end_ms": 1930
+      },
+      {
+        "text": "Next, change the title. Finally,",
+        "start_ms": 2570,
+        "end_ms": 5370
+      },
+      {
+        "text": "check your work.",
+        "start_ms": 5400,
+        "end_ms": 6440
+      }
+    ],
+    "words": [
+      {
+        "text": "First,",
+        "start_ms": 440,
+        "end_ms": 900
+      },
+      {
+        "text": "save",
+        "start_ms": 920,
+        "end_ms": 1060
+      },
+      {
+        "text": "a",
+        "start_ms": 1140,
+        "end_ms": 1260
+      },
+      {
+        "text": "copy",
+        "start_ms": 1260,
+        "end_ms": 1400
+      },
+      {
+        "text": "of",
+        "start_ms": 1400,
+        "end_ms": 1620
+      },
+      {
+        "text": "the",
+        "start_ms": 1680,
+        "end_ms": 1800
+      },
+      {
+        "text": "file.",
+        "start_ms": 1800,
+        "end_ms": 1920
+      },
+      {
+        "text": "Next,",
+        "start_ms": 2940,
+        "end_ms": 3360
+      },
+      {
+        "text": "change",
+        "start_ms": 3480,
+        "end_ms": 3620
+      },
+      {
+        "text": "the",
+        "start_ms": 3620,
+        "end_ms": 3800
+      },
+      {
+        "text": "title.",
+        "start_ms": 3800,
+        "end_ms": 4100
+      },
+      {
+        "text": "Finally,",
+        "start_ms": 5120,
+        "end_ms": 5220
+      },
+      {
+        "text": "check",
+        "start_ms": 5640,
+        "end_ms": 5740
+      },
+      {
+        "text": "your",
+        "start_ms": 5740,
+        "end_ms": 5900
+      },
+      {
+        "text": "work.",
+        "start_ms": 5900,
+        "end_ms": 6100
+      }
+    ]
+  }
+]

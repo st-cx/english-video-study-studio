@@ -1,119 +1,107 @@
-# 英语视频精读精听工作室
+# English Listening Studio
 
-Windows 本地英语学习工具。导入视频、音频或公开视频链接，生成逐词高亮字幕、简体中文语境词义、句型讲解和离线学习页；需要时导出学习视频。
+[简体中文](README.zh-CN.md) · [Download v0.8.0](https://github.com/st-cx/english-video-study-studio/releases/tag/v0.8.0) · [Watch the 18-second lesson](demo/lesson/lesson.mp4) · [Reproduce the benchmark](docs/BENCHMARK.md)
 
-**v0.7.0** 支持 [SmartSub 妙幕](https://github.com/buxuku/SmartSub) 本地转写、英中双语字幕、盲听、逐词听写核对和错句复习。提供 Windows 桌面程序、安装向导与便携版构建源码，同时保留浏览器和离线学习页。可先从精听页开始，再按需生成精读讲解。
+**Turn your own English audio or video into a lesson you can practise, correct and teach.** Listen without captions, find the words you missed, and try them in a different sentence. Turn the same lesson into a printable exercise, an offline study page or a word-highlighted video.
 
-![工作室实机页面](docs/images/studio-070.png)
+<p>
+  <img src="docs/images/lesson-080.png" width="74%" alt="Landscape lesson with the original video, bilingual captions and a highlighted word">
+  <img src="docs/images/portrait-080.png" width="23.4%" alt="The same lesson arranged for a vertical screen">
+</p>
 
-| 使用方式 | 启动方法 | 适用场景 |
+The interface is in Simplified Chinese. The material is English, with optional Chinese translations and teaching notes. The desktop app and the web studio run locally on Windows. A finished lesson can travel with its media.
+
+## Try it in a minute
+
+1. Download the [release ZIP with the built web app](https://github.com/st-cx/english-video-study-studio/releases/download/v0.8.0/english-video-study-studio-v0.8.0.zip) and extract it.
+2. Open `demo/lesson/study.html`. Keep the folder together. The example runs offline without an account, API key, Python or Node.js.
+3. Choose **盲听与听写** (dictation). Play the first sentence. Try typing `Welcome your English study studio`. Press **Enter** to see where **to** went missing.
+4. Replay the phrase at 0.75×. Decide whether you missed a weak form, made a spelling mistake or disagree with the caption. Choose **换一句练** to hear the word in another line where available.
+
+![Word-level comparison, learner-confirmed error categories and replay controls](docs/images/coach-080.png)
+
+## Pick a way to run it
+
+| What you want to do | Start here | Requirements |
 | --- | --- | --- |
-| Windows 完整安装版 | 运行 Setup-x64.exe，按向导选择目录 | 桌面制课，默认使用 Small 逐词识别模型 |
-| Windows 便携版 | 解压后运行 EnglishStudio.exe | 本地使用或移动整套工作室，使用 Tiny 逐词识别模型 |
-| 轻量网页 | 在含 dist 的源码发布包中运行 listen.bat | Python 3.11+ 与 FFmpeg 即可用本地字幕精听，端口 8776 |
-| 完整网页 | 源码版运行 install.bat 再运行 start.bat | 保留原有页面、课程和制课功能，端口 8775 |
+| Listen to an existing lesson | Open `study.html` beside its media | A modern browser |
+| Practise with your own media and English or bilingual timed subtitles | Run `listen.bat` in the release ZIP, then open [the lightweight studio](http://127.0.0.1:8776) | Python 3.11+, `ffmpeg` and `ffprobe` |
+| Create annotated courses and export MP4 files | Run `install.bat` once, then `start.bat` for [the full web studio](http://127.0.0.1:8775) | See [source setup](#source-setup) |
+| Use the Windows desktop app | Run the locally built setup wizard or extract the portable ZIP and launch `EnglishStudio.exe` | [Windows x64 build guide](desktop/BUILD.md), WebView2 for the native window |
+| Use a desktop build in your browser | Click **网页学习** or run `网页学习.cmd` | Keep that studio running |
 
-源码包与 Windows 离线运行包分开构建。GitHub 源码不含运行库、模型与第三方软件本体。桌面版使用方式见[使用指南](desktop/guide.html)，本地构建见[Windows 构建说明](desktop/BUILD.md)。精读讲解需要可用的模型服务和凭据，投稿需平台账号及相应权利。
+**What GitHub ships.** The release ZIP contains project source, compiled web assets, the demo and the Windows builder. GitHub's automatic source archives omit `dist/`. Third-party installers, speech model weights and bundled runtimes are separate build inputs. The full Windows build uses Small for word alignment and the portable build uses Tiny. Both include a local SmartSub transcription path when built as documented.
 
-## 用妙幕制作逐句练习
+## From a recording to a reusable lesson
 
-1. 在桌面包中选择「逐句精听」，勾选「使用妙幕 SmartSub 本地转写」。源码版请先按[官方 CLI 指南](https://github.com/buxuku/SmartSub/blob/main/docs/docs/guides/automation.md)安装妙幕、命令行和英语模型，或设置环境变量 `SMARTSUB_CLI` 指向绝对路径。Windows 入口位于安装目录的 `resources\automation\smartsub.cmd`。
-2. 点击「检测连接」，选取本地已安装的模型。默认使用 `builtin` 和 `tiny-q5_1`。模型名称只用于选择本机引擎。也可关闭妙幕，直接上传带时间的英文或双语字幕，多媒体批次按同名或 .en 后缀匹配。
-3. 素材统一音轨与裁剪范围后在本机转写，直接生成逐句学习包。此模式不调用教学模型。英文字幕以原声片段的起止时间为准，不提供逐词边界或教学视频导出。
-4. 输入听写内容后按 Enter 核对，Ctrl + Enter 回听。匹配度按词级编辑距离计算。请以原声为准，错句会保留到下次写对。原精读课也可从学习集切换到「盲听与听写」。
-5. 完整版已完成的精听任务可继续制作精读课。确认后复用媒体和本次转写，使用原对齐管线校准每个词，并把教学文本提交至所配置的模型服务。暂停工作室不会强制停止已经提交的妙幕后台任务，恢复时按任务编号接续。
+### 1. Start with the sound
 
+Import a local file, preview an audio track, or select a range. Pair it with SRT, VTT, ASS or SSA subtitles. For a batch, match by filename or the `.en` suffix. If you have no captions, enable [SmartSub](https://github.com/buxuku/SmartSub). The app invokes its [official automation CLI](https://github.com/buxuku/SmartSub/blob/main/docs/docs/guides/automation.md) and resumes interrupted tasks by ID.
 
-想先看效果：下载并完整解压后，打开 [原创合成演示学习页](demo/lesson/study.html)，或播放 [18秒演示视频](demo/lesson/lesson.mp4)。请保留整个 `demo/lesson/` 文件夹。演示的脚本、测试画面和系统合成语音均已标明来源，真实节目不随源码分发。
+Quick practice needs no teaching model. For ambiguous SmartSub cues of up to two minutes in a model-equipped build, the studio checks local word timings. It moves cuts only when the two word sequences agree. Otherwise, replay and split or merge the line yourself. Shared practice edits leave the source package intact. Export the corrected SRT to use those changes in a new course.
 
-下图直接取自演示成片；左侧彩条是测试素材，可替换为导入视频的原画面。[窄屏学习页局部](docs/images/preview-study.png)展示了词义、讲解和播放控制。
+### 2. Find out what you can still hear
 
-![演示成片实际画面](docs/images/preview-video.png)
+The player separates exposure, assisted attempts and independent dictation. Suggestions such as linking or weak forms are text-based clues. Only a learner's selection becomes an error label. Flag a doubtful caption to take it out of the review queue.
 
-## 从源码启动完整版网页
+- After a miss, return in ten minutes. Independent successes extend the interval. The first week includes a seven-day checkpoint.
+- The dashboard keeps the first delayed result and the first attempt in another sentence separate from current streaks. A later retry cannot rewrite the first result.
+- Use **Ctrl + Enter** to replay. Optional shadowing recordings last at most 60 seconds and are discarded on leaving the sentence.
+- Export missed words as Markdown or merge practice events from JSON. See the [dashboard](docs/images/dashboard-080.png).
 
-1. 安装 **Python 3.11–3.13、Node.js 22.12+（或20.19系列）、FFmpeg、Chrome或Edge**。确认 `ffmpeg`、`ffprobe` 在 PATH 中。
-2. 下载并解压本项目，双击 `install.bat`。依赖安装在本项目的独立环境。
-3. 双击 `start.bat`，浏览器会打开 <http://127.0.0.1:8775>。制作期间保留启动窗口；关闭网页后任务仍可继续，关闭服务则会中断当前处理。
-4. 在“设置”填写可用的 DeepSeek 官方接口或本机 OpenAI Chat Completions 兼容网关，验证后保存。密钥在本机使用 Windows DPAPI 加密。
-5. 选择视频或音频，可另外选择英文字幕；或粘贴链接。点击生成后，在任务区查看进度、检查问题并打开学习页。
+### 3. Make materials for a class
 
-首次安装需要联网下载依赖，首次识别还需下载语音模型。自动检查GPU运行条件，优先复用本机完整缓存的大模型和独立环境CUDA运行库；显存不足或运行库不可用时回退到CPU。可选GPU依赖见 `requirements-gpu.txt`，不修改系统PATH或已有模型接口配置；处理时间取决于素材长度、硬件与模型接口。只播放已生成的学习包不需要安装环境或连接模型接口。
+Open **制作课堂讲义** in the dictation player. Download a gap-fill sheet for learners and a separate answer key for teachers. Print on A4 or use the browser's Save as PDF option. The general, CET, IELTS and postgraduate tracks select different cues. They are practice templates, with no official exam scoring or vocabulary guarantees.
 
-## 可以学什么
+For word-level highlighting, contextual glosses and teaching cards, choose **精读制课**. A teaching provider is required to create new annotations. Already generated lessons play offline. The same media clock drives playback, caption pages and MP4 output.
 
-- MP4、MKV、MOV、WebM 等可解码视频，及常用音频文件。
-- 英文字幕可选，支持 SRT、VTT、ASS、SSA、TXT、PDF。没有字幕时直接从原声识别；有字幕时会与原声核对，不直接相信字幕时间。
-- BBC 官方节目、YouTube、B站和可访问的媒体链接。来源使用独立适配器，平台访问条件变化可能造成获取失败；可改用本地文件。
-- 本地文件按8 MiB上传，支持断点恢复。默认单媒体上传上限20 GiB、字幕上限20 MiB；网络来源下载另有12 GiB总量限制。媒体本身必须有有限时长和可辨识英语人声，直播不作为本版输入。
-- 可选择音轨与起止范围。本地上传自动采用单音轨或唯一明确的英语轨；其他多音轨素材先试听再选择。链接素材未指定音轨时沿用来源或媒体默认选择，不能保证自动识别语言。音轨索引使用媒体探测的全局 `stream.index`，并非从零排列的“第几条音轨”。
+### 4. Correct a translation once
 
-如果用TXT/PDF配合裁剪片段，请提供对应片段稿；这两种无时间信息的格式不能自动精确定位整篇文稿。
+In an annotated course opened from the studio library, choose **校对当前句译文**. Listen again, edit the translation and preview the affected files. Saving updates the offline page, translated SRT, ASS, Markdown notes and lesson data together. The preview identifies related cards for human review. Download fresh handouts after saving.
 
-## 精读精听
+![A translation correction with an impact preview before saving](docs/images/revision-080.png)
 
-- “本章讲解”和“逐句精听”各有独立滚动区，默认跟随播放器定位当前卡片和句子。手动浏览会暂停跟随，点击“回到当前”恢复；也可关闭单个列表的跟随。
-- 课程按实际内容生成主题目录，展示起止时间、主题和简体中文摘要。边界来自原句已有时间，点击即可回听；模型接口不可用时保留原学习单元。
+From **成片检查与分段导出**, verify a migrated library or export a selected range at 30 fps in 1920 × 1080 or 1080 × 1920. A verified matching clip can be reused. A change to a visible word, timing, the underlying media or the MP4 itself blocks stale output. A local manifest checks consistency. It cannot prove transcript accuracy or publishing rights.
 
-原画面与讲解并排，字幕随原声逐词高亮；可切换卡片布局。支持单句回放、单句循环、A–B循环、句末暂停、倍速、隐藏中文、全文搜索、章节导航、点词查义、收藏和CSV导出。
+## What changed in v0.8
 
-视频播放器是唯一播放时钟；字幕、当前词义及讲解卡都从同一时间推导。纯音频使用音频播放器。切换布局不创建第二路声音。
+In a replay of **12 synthetic clips** with 166 reference words, v0.7 found 6 of 13 reference sentence breaks, proposing 9. The revised pipeline found 11 of 13, proposing 13. Boundary F1 rose from **54.55% to 84.62%**. Word error rate stayed at 3.01%. These are small, single-voice regression fixtures. Real speech, teaching time saved and long-term retention need separate evaluation.
 
-长视频按约5分钟处理和组织学习单元。20分钟以内默认同时导出MP4，超过20分钟先生成学习页、字幕及笔记，可按需导出全片或选中范围，避免必须等待整片渲染才能开始学习。
+[Inputs, method and limitations](docs/BENCHMARK.md) · [Independent word timing checks](docs/SYNC-ACCEPTANCE.md) · [Design references](docs/DIFFERENTIATION.md)
 
-每份学习包在 `outputs/<素材编号>/`，包含：
+## Source setup
 
-| 文件 | 用途 |
-|---|---|
-| `study.html` | 离线学习页，保留同文件夹媒体即可使用 |
-| `source.mp4`（视频素材）/ `audio.mp3` | 归一后的本地原画面及原声 |
-| `episode.json` | v4可重用教学数据、词语时间与章节 |
-| `subtitles.en.srt`、`subtitles.zh.srt`、`captions.ass` | 中英字幕及高亮字幕 |
-| `study-notes.md`、`vocabulary.csv` | 精读笔记和重点词表 |
-| `lesson.mp4`（请求导出后） | 1920×1080、30fps学习视频 |
-| `exports/clip-*.mp4`（片段导出后） | 独立导出片段 |
-
-离线使用无需模型接口。学习进度和收藏保存在当前浏览器，重要生词请定期导出；更换浏览器、地址或清理数据可能无法沿用。
-
-## 检查与恢复
-
-识别、对齐、讲解、复核及导出保留检查点。暂停通常在当前步骤的安全检查点生效，模型请求不会立即中断。恢复时复用有效结果。
-
-疑似错词、字幕不匹配、零时长或重叠会进入待检查。检查列表可直接回听对应时间并查看识别词与参考词，按单元修正，其他通过的单元可以先学；有问题的范围不能导出。修改文字后重新对齐相关章节，禁止混用旧时间和新文字。参考稿差异只比较全片一次，再定位到单元；说话人标签保留为元数据，不当成对白。只有绑定当前音频、模型与争议内容的独立无提示原声证据可以自动解决参考稿删节，参考词被支持时仍须真正修正文稿。
-
-模型不生成时间戳。自动检查及模型复核有助发现问题，不能证明所有识别、翻译和语法解释都正确。版本的实际验证范围见 [验收记录](docs/VALIDATION.md)。
-
-项目私有资料默认位于 `work/profile/`，可用 `ENGLISH_VIDEO_DATA_DIR` 指定其他目录。备份前暂停任务并关闭服务，保留整个 `work/`、`outputs/` 和所用版本源码；若自定义资料目录，也要完整备份。恢复时放回原目录，再启动服务并在任务区恢复。仅复制成品不包含任务检查点。DPAPI密钥绑定当前Windows用户；换用户或电脑需要重新填写。通用版没有自动创建每日追更任务。
-
-如果安装失败，检查上述环境和联网条件后重新双击 `install.bat`。如果素材获取失败，可导入已合法取得的本地文件。需要排错时，只提供版本、错误类型和脱敏步骤；不要公开整份运行目录。
-
-## 开发与测试
+Use Windows x64, Python 3.11–3.13, Node.js 22.12+ or a compatible 20.19 release, FFmpeg including `ffprobe`, and Chrome or Edge. Use a short, writable directory. The first install downloads dependencies. Speech recognition can require a local model download.
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-npm ci
-npm run build
-.\.venv\Scripts\python.exe app.py --port 8775
+git clone https://github.com/st-cx/english-video-study-studio.git
+cd english-video-study-studio
+.\install.bat
+.\start.bat
 ```
 
-GitHub Actions检查模板保存在 `docs/ci/windows-checks.yml`。维护者取得工作流写入权限后，可将其放入 `.github/workflows/` 启用；本次发布没有声称云端检查通过。
+For local transcription from a source checkout, install SmartSub and an English-capable model. If auto-detection fails, point `SMARTSUB_CLI` at the absolute path to `resources\automation\smartsub.cmd`. Select **检测连接**. The default engine and model are `builtin` and `tiny-q5_1`.
 
-数据流和模块边界见 [架构约定](ARCHITECTURE.md)。本项目沿用已有BBC版的识别、排版和教学组件，v3学习数据兼容读取；通用版运行资料与旧版隔离。
+For teaching, open **连接设置** and test a DeepSeek endpoint or a local OpenAI Chat Completions-compatible gateway. The teaching service receives lesson text and context. Its availability and fees depend on your provider. Local subtitle practice works without it.
 
-## 隐私与开源
+### Verify a checkout
 
-语音识别在本机进行。逐句精听不需要教学模型。制作精读讲解时，字幕文字、标题及相关上下文会发送给你配置的模型接口。原视频不会为此上传给语言模型。
+```powershell
+npm ci
+npm run build
+.\.venv\Scripts\python.exe -m unittest discover -s tests
+Get-ChildItem scripts\test-*.mjs | ForEach-Object { node $_.FullName }
+python scripts/benchmark.py
+python scripts/check-privacy.py
+```
 
-仓库和发布包排除本机密钥、接口配置、任务数据库、日志、个人素材与制作缓存。真实验证素材不随源码分发。安全报告方式见 [SECURITY.md](SECURITY.md)，依赖与素材许可见 [THIRD_PARTY.md](THIRD_PARTY.md)。Remotion、PyMuPDF、B站接口库等分别有自己的许可条件；本项目的MIT许可不能替代这些条件。
+## Data, backup and publishing
 
-项目自己的源码采用 [MIT许可](LICENSE)，第三方软件与素材分别遵循其许可。自动投稿须对具体来源明确开启并拥有素材发布权利；实际提交结果以返回的稿件编号和官方创作中心记录为准。
+- **Keep private** `work/`, `outputs/`, and any custom `ENGLISH_VIDEO_DATA_DIR`. Stop the app before backup. Copying a finished lesson alone leaves out the queue, checkpoints and practice database.
+- **One running studio** shares practice history across its desktop and browser views. A standalone file keeps browser-local state. Use JSON to move attempts between installations. Back up corrected subtitles separately. Lightweight mode has an isolated profile.
+- **Share intentionally.** A course folder can contain copyrighted source material. Check rights, source links and metadata. Share the intended files only. Keep the app on loopback.
+- **Publishing is optional.** Subscriptions, automatic creation and Bilibili submission have separate controls. Check account access and rights before enabling them. If a receipt is ambiguous, check the official creator dashboard before retrying. Real submission was outside this release test.
 
-逐词验收工具与判定边界见 [同步验收说明](docs/SYNC-ACCEPTANCE.md)。自动测量、模型一致性与人工听辨分别记录，未填写人工边界时不会产生人工通过率。
+[Architecture](ARCHITECTURE.md) · [Security](SECURITY.md) · [Third-party notices](THIRD_PARTY.md) · [MIT license for project code](LICENSE)
 
-## 资源订阅与B站投稿
-
-在首页「资源订阅与投稿」展开设置。默认只发现素材；可分别开启自动制作和自动投稿。首次检查只取来源列表首条，后续按链接去重，超过单次上限的新资源留到下次。程序关闭时不检查，启动后补查到期来源。YouTube 需本机 Node 和匹配的 yt-dlp-ejs；安装入口会在独立环境补齐。RSS 需提供音频 enclosure 或可获取的媒体链接。
-
-投稿先选课程、分区、标签和来源，确认发布权限后准备草稿。只有已导出且检查通过的精听视频可进入投稿；课程修订或文件改变会拒绝旧草稿。扫码登录仅新增本机加密的B站授权，不改变原模型连接。可直接打开本机的 `http://127.0.0.1:8775/bilibili-login.html`：实时换码、多页复用有效会话，后台接收手机确认。明确开启的投稿草稿会等待账号连接，工作区可暂停尚未开始的自动投稿。结果不明不会自动重投，可下载包含视频、封面和元数据的投稿包，并打开官方创作中心。官网下载投稿包完成投稿后，可在对应草稿展开“已在官网投稿？登记稿件号”，明确确认并登记BV号，后续不再自动提交同一成片。此功能是人工回执记录，不会读取浏览器Cookie或假定本机账号已连接。当前兼容上传适配器使用已安装的旧SDK，真实账号直接投稿尚未验证；其上游已停止维护。官方OAuth通道需要单独获批应用凭据，本版未假定用户已具备。
-
-与同类产品的实查比较及本版可测差异见[差异化说明](docs/DIFFERENTIATION.md)。
+Thanks to [SmartSub](https://github.com/buxuku/SmartSub), [FFmpeg](https://ffmpeg.org/), [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [stable-ts](https://github.com/jianfch/stable-ts) and [Remotion](https://www.remotion.dev/). Check each dependency's terms before distribution.

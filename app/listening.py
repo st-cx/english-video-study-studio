@@ -1,4 +1,4 @@
-"""Build cue-level listening lessons without ASR alignment or external AI calls."""
+"""Build listening lessons from subtitle cues, optionally refined by local word timing."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -52,11 +52,47 @@ def listening_groups(cues: list[dict]) -> list[dict]:
     return grouped
 
 
+def ambiguous(cues):
+    return any(re.search(r'[.!?]\s+[A-Za-z]', c['text']) for c in cues) or any(
+        len(c['text'].split()) <= 2 and not re.search(r'[.!?]$',c['text']) for c in cues)
+
+
+def aligned_groups(cues, words, duration_ms):
+    """Only move boundaries on one-to-one token agreement and measured word times."""
+    if not words or any(c.get('translation') or c.get('speaker') for c in cues):
+        return []
+    tokens = ' '.join(c['text'] for c in cues).split()
+    def normalized(token):
+        return token.lower().replace('’',"'").strip('".?!,:;“”()')
+    if (len(tokens)!=len(words) or any(not normalized(t) or normalized(t)!=normalized(w['text'])
+                                         for t,w in zip(tokens,words)) or
+            any(not 0 <= w['start_ms'] < w['end_ms'] <= duration_ms for w in words) or
+            any(b['start_ms']<=a['start_ms'] for a,b in zip(words,words[1:]))):
+        return []
+    result=[]
+    first=0
+    for i,w in enumerate(words):
+        nxt=words[i+1] if i+1<len(words) else None
+        gap=nxt['start_ms']-w['end_ms'] if nxt else 0
+        reason=(gap>=900 or (re.search(r'[.!?]["”)]*$',w['text']) and
+                (gap>=200 or re.search(r'[.!?]["”)]*$',tokens[i]))) or
+                (i-first>=16 and w['text'].endswith((',',':',';'))) or
+                i-first>=27 or w['end_ms']-words[first]['start_ms']>=10000)
+        if nxt and not reason:
+            continue
+        if gap<0:
+            return []
+        result.append({'start_ms':words[first]['start_ms'],'end_ms':w['end_ms'],
+                       'text':' '.join(a['text'] for a in words[first:i+1])})
+        first=i+1
+    return result
+
+
 def create_listening(spec: dict, media: dict, cues: list[dict], origin: str,
-                     root: Path, progress) -> dict:
+                     root: Path, progress, *, aligned=False) -> dict:
     """Keep quick lessons separate from reviewed, word-aligned, renderable episodes."""
     progress("study", 80, "正在整理逐句精听和听写练习")
-    if origin == "smartsub":
+    if origin == "smartsub" and not aligned:
         cues = listening_groups(cues)
     identity = json.dumps(["listening-v1", media["fingerprint"], origin, cues,
                            spec.get("smartsub")], sort_keys=True).encode()
@@ -91,7 +127,7 @@ def create_listening(spec: dict, media: dict, cues: list[dict], origin: str,
                   "source_offset_ms": media.get("source_offset_ms", 0),
                   "audio_stream_index": media.get("audio_stream_index")},
         "sentences": sentences, "words": [], "cards": [], "chapters": [],
-        "processing": {"timing": "subtitle_cues", "smartsub": spec.get("smartsub")},
+        "processing": {"timing": "aligned_cues" if aligned else "subtitle_cues", "smartsub": spec.get("smartsub")},
         "quality": {"needs_review": False, "flags": [], "source_similarity": None},
         "review": {"approved": False, "recognized_transcript": "", "official_transcript": ""},
         "artifacts": {"study": "ready", "video": "not_requested"}, "render": {},

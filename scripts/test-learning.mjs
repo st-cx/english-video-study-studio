@@ -1,0 +1,33 @@
+import {strict as assert} from 'node:assert';
+import {build} from 'esbuild';
+const pkg=await build({entryPoints:['src/learning.ts'],bundle:true,platform:'node',format:'esm',write:false});
+const {day,summarize,suggest,isAnswer,differences,reviewEvidence}=await import('data:text/javascript;base64,'+Buffer.from(pkg.outputFiles[0].text).toString('base64'));
+const start=Date.now()-30*day;
+const event=(n,delta={})=>({id:'id'+n,at:start+day*n,mode:'blind',miss:[],cause:'',target:'',diff:[0,0,0],
+    score:100,lesson:'a',line:'s1',rev:'r1',start:0,...delta});
+const miss=event(0,{score:71,diff:[1,0,0],miss:['to']});
+const trial=(...rows)=>summarize(rows)[0];
+assert.equal(isAnswer(miss),true);
+assert.equal(isAnswer({...miss,typed:'private'}),false);
+assert.equal(trial(miss).due,start+600000);
+assert.equal(trial(miss,event(1,{mode:'aided'})).independent,false);
+assert.equal(trial(event(1,{mode:'seen'})).tries,0);
+assert.equal(trial(event(0),event(.01)).level,1);
+assert.equal(trial(event(0),event(1),event(3)).level,2);
+assert.equal(trial(event(0),event(6)).retained,false);
+assert.equal(trial(event(7),event(0)).retained,true);
+assert.equal(trial(event(0),event(8,{mode:'aided'})).retained,false);
+assert.equal(trial(event(0),event(5,{score:0}),event(8)).retained,false);
+assert.equal(trial(event(0),event(7,{mode:'transfer',target:'to'})).transfer,true);
+assert.equal(trial({...miss,cause:'caption'}).due,0);
+assert.equal(summarize([event(0),event(7,{rev:'changed'})]).length,2);
+const diff=[{kind:'missing',expected:'to'},{kind:'replace',expected:'you',typed:'we'},{kind:'extra',typed:'x'}];
+assert.deepEqual(differences(diff),{miss:['to','you'],diff:[1,1,1]});
+assert.equal(suggest(diff).cause,'weak');
+assert.equal(suggest([{kind:'missing',expected:'2026'}]).cause,'number');
+assert.equal(trial(event(0),event(1),event(4)).due,start+7*day);
+const log=[event(0),event(7,{mode:'aided'}),event(8,{score:0}),event(9),
+  event(10,{line:'s2',mode:'transfer',target:'to',score:40}),event(11,{line:'s2',mode:'transfer',target:'to'})];
+assert.deepEqual(reviewEvidence(log,start+12*day),{eligible:1,tested:1,passed:0,newContexts:1,transferred:0});
+assert.equal(reviewEvidence(log,start+7*day).tested,0);
+console.log('PASS 20 checks for memory, transcript errors, review intervals and context transfer');
